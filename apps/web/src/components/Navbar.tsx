@@ -60,11 +60,6 @@ export function Navbar() {
               </span>
             )}
           </Link>
-          <Link
-            className="text-sm font-medium text-gray-500 dark:text-gray-400 transition-colors hover:text-gray-900 dark:hover:text-white"
-          >
-            Orders
-          </Link>
         </div>
 
         {/* User Section */}
@@ -107,12 +102,6 @@ export function Navbar() {
                       onClick={() => setMenuOpen(false)}
                     >
                       Projects
-                    </Link>
-                    <Link
-                      className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      Orders
                     </Link>
                     <Link
                       href="/cart"
