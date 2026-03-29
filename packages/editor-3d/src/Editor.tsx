@@ -342,8 +342,8 @@ function FloorplanRoom({ room }: { room: FloorplanRoomData }) {
 
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow>
-        <extrudeGeometry args={[shape, { depth: 0.02, bevelEnabled: false }]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
+        <shapeGeometry args={[shape]} />
         <meshStandardMaterial color="#f5e6d3" side={THREE.DoubleSide} />
       </mesh>
       <Html position={[centroid.x, 0.05, centroid.z]} center>
@@ -658,11 +658,12 @@ function ChatPanel({
             message: text.trim(),
             context: {
               placedObjects: placedObjects.map((o) => ({
-                id: o.id, name: o.name, position: o.position, dimensions: o.dimensions, color: o.color,
+                id: o.id, name: o.name, position: o.position, dimensions: o.dimensions, color: o.color, price: o.price,
               })),
               roomWidth,
               roomDepth,
               roomNames,
+              totalSpent: placedObjects.reduce((t, o) => t + (o.price ?? 0), 0),
             },
             history,
           }),
@@ -699,16 +700,21 @@ function ChatPanel({
   const handlePlaceSuggestion = useCallback(
     (s: AISuggestion) => {
       const dims = s.dimensions ?? { width: 1, height: 1, depth: 1 };
+      // Place within actual room bounds
+      const maxX = (roomWidth > 1 ? roomWidth : 10) / 2 - dims.width / 2;
+      const maxZ = (roomDepth > 1 ? roomDepth : 10) / 2 - dims.depth / 2;
+      const x = (Math.random() - 0.5) * maxX * 1.5;
+      const z = (Math.random() - 0.5) * maxZ * 1.5;
       onPlaceProduct({
         id: `ai-${s.id}-${Date.now()}`,
         name: s.name,
-        position: [(Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4],
+        position: [x, 0, z],
         dimensions: dims,
         color: s.color ?? '#808080',
         price: s.price ?? 0,
       });
     },
-    [onPlaceProduct],
+    [onPlaceProduct, roomWidth, roomDepth],
   );
 
   if (!open) return null;
@@ -749,6 +755,14 @@ function ChatPanel({
               {msg.content}
               {msg.suggestions && msg.suggestions.length > 0 && (
                 <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {msg.suggestions.length > 1 && (
+                    <button
+                      onClick={() => msg.suggestions!.forEach((s) => handlePlaceSuggestion(s))}
+                      style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: 6, padding: '7px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                    >
+                      Place All ({msg.suggestions.length} items &middot; ${msg.suggestions.reduce((t, s) => t + (s.price ?? 0), 0).toFixed(0)})
+                    </button>
+                  )}
                   {msg.suggestions.map((s, i) => (
                     <div key={`${s.id}-${i}`} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8, padding: 10, color: '#1f2937' }}>
                       <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>

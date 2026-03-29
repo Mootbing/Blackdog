@@ -25,6 +25,7 @@ interface RequestBody {
     roomWidth?: number;
     roomDepth?: number;
     roomNames?: string[];
+    totalSpent?: number;
   };
   history?: HistoryMessage[];
 }
@@ -43,14 +44,18 @@ function buildSystemPrompt(context: RequestBody["context"]): string {
 
   return `You are BlackDog's AI interior design assistant built into the 3D room editor. You help users furnish and decorate rooms by recommending products, suggesting layouts, and answering design questions.
 
-## Current Room
+## Current Floorplan
 
-Room size: ${context.roomWidth ?? 10}m x ${context.roomDepth ?? 10}m
+${context.roomNames && context.roomNames.length > 0 ? `Rooms: ${context.roomNames.join(', ')}` : 'Single room (no floorplan imported)'}
+Overall dimensions: ${context.roomWidth ?? 10}m wide x ${context.roomDepth ?? 10}m deep
 Floor area: ~${Math.round((context.roomWidth ?? 10) * (context.roomDepth ?? 10) * 100) / 100} sq m
-${context.roomNames && context.roomNames.length > 0 ? `Rooms detected: ${context.roomNames.join(', ')}` : 'Room type: General living space'}
+
+IMPORTANT: Use these ACTUAL room dimensions when recommending furniture. Do NOT default to 10x10. The room is ${context.roomWidth ?? 10}m x ${context.roomDepth ?? 10}m.
+${context.roomNames && context.roomNames.length > 0 ? `This is a real floorplan with ${context.roomNames.length} detected room(s). Consider the layout when suggesting furniture placement.` : ''}
 
 ### Currently Placed Items (${objects.length})
 ${placedList}
+${context.totalSpent ? `\nTotal spent so far: $${context.totalSpent.toFixed(2)}` : ''}
 
 ## Sample Furniture Catalog
 
