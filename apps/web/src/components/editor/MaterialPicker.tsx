@@ -42,15 +42,15 @@ export function MaterialPicker({
 
   return (
     <div
-      className="absolute top-[50px] left-[10px] z-50 w-72 rounded-lg border border-gray-200 bg-white shadow-xl"
+      className="absolute top-[50px] left-[10px] z-50 w-72 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl"
       style={{ position: "absolute", top: 50, left: 10, zIndex: 50 }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-gray-200 px-3 py-2">
-        <h3 className="text-sm font-semibold text-gray-900">Materials</h3>
+      <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-3 py-2">
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Materials</h3>
         <button
           onClick={onClose}
-          className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+          className="rounded p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300"
           aria-label="Close material picker"
         >
           <svg
@@ -70,13 +70,13 @@ export function MaterialPicker({
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200">
+      <div className="flex border-b border-gray-200 dark:border-gray-700">
         <button
           onClick={() => setActiveTab("walls")}
           className={`flex-1 px-3 py-2 text-xs font-medium transition-colors ${
             activeTab === "walls"
-              ? "border-b-2 border-gray-900 text-gray-900"
-              : "text-gray-500 hover:text-gray-700"
+              ? "border-b-2 border-gray-900 dark:border-gray-100 text-gray-900 dark:text-gray-100"
+              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
           }`}
         >
           Walls
@@ -85,8 +85,8 @@ export function MaterialPicker({
           onClick={() => setActiveTab("floor")}
           className={`flex-1 px-3 py-2 text-xs font-medium transition-colors ${
             activeTab === "floor"
-              ? "border-b-2 border-gray-900 text-gray-900"
-              : "text-gray-500 hover:text-gray-700"
+              ? "border-b-2 border-gray-900 dark:border-gray-100 text-gray-900 dark:text-gray-100"
+              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
           }`}
         >
           Floor
@@ -105,8 +105,8 @@ export function MaterialPicker({
                   onClick={() => handleWallColorClick(color.hex)}
                   className={`group relative h-8 w-full rounded border transition-transform hover:scale-110 ${
                     selectedWallColor === color.hex
-                      ? "ring-2 ring-gray-900 ring-offset-1"
-                      : "border-gray-200"
+                      ? "ring-2 ring-gray-900 dark:ring-gray-100 ring-offset-1"
+                      : "border-gray-200 dark:border-gray-700"
                   }`}
                   style={{ backgroundColor: color.hex }}
                   title={color.name}
@@ -135,7 +135,7 @@ export function MaterialPicker({
                   }}
                   placeholder="Custom hex"
                   maxLength={7}
-                  className="w-full rounded border border-gray-300 py-1 pl-5 pr-2 text-xs text-gray-700 placeholder:text-gray-400 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                  className="w-full rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 py-1 pl-5 pr-2 text-xs text-gray-700 dark:text-gray-300 placeholder:text-gray-400 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
                 />
               </div>
               <button
@@ -147,12 +147,12 @@ export function MaterialPicker({
             </div>
 
             {/* Current selection preview */}
-            <div className="mt-3 flex items-center gap-2 rounded border border-gray-100 bg-gray-50 p-2">
+            <div className="mt-3 flex items-center gap-2 rounded border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-2">
               <div
-                className="h-6 w-6 rounded border border-gray-200"
+                className="h-6 w-6 rounded border border-gray-200 dark:border-gray-700"
                 style={{ backgroundColor: selectedWallColor }}
               />
-              <span className="text-xs text-gray-600">
+              <span className="text-xs text-gray-600 dark:text-gray-400">
                 {WALL_COLORS.find((c) => c.hex === selectedWallColor)?.name ??
                   selectedWallColor}
               </span>
@@ -169,18 +169,18 @@ export function MaterialPicker({
               <button
                 key={material.name}
                 onClick={() => handleFloorClick(material.color)}
-                className={`flex items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors hover:bg-gray-50 ${
+                className={`flex items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors hover:bg-gray-50 dark:hover:bg-gray-800 ${
                   selectedFloorColor === material.color
-                    ? "border-gray-900 ring-1 ring-gray-900"
-                    : "border-gray-200"
+                    ? "border-gray-900 dark:border-gray-100 ring-1 ring-gray-900 dark:ring-gray-100"
+                    : "border-gray-200 dark:border-gray-700"
                 }`}
                 aria-label={`Select ${material.name} floor material`}
               >
                 <div
-                  className="h-8 w-12 rounded border border-gray-200"
+                  className="h-8 w-12 rounded border border-gray-200 dark:border-gray-700"
                   style={{ backgroundColor: material.color }}
                 />
-                <span className="text-xs font-medium text-gray-700">
+                <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
                   {material.name}
                 </span>
                 <span className="ml-auto text-[10px] font-mono text-gray-400">

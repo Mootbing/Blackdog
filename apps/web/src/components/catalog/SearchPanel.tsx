@@ -64,7 +64,7 @@ export function SearchPanel({ onPlaceProduct, className }: SearchPanelProps) {
             className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               selectedCategory === cat
                 ? "bg-primary text-white"
-                : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200"
+                : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
             }`}
           >
             {cat}

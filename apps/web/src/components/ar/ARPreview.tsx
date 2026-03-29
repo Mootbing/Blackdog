@@ -89,7 +89,7 @@ export function ARPreview({
       <div className="absolute bottom-4 left-4 right-4">
         <Button
           variant="outline"
-          className="w-full bg-white/90 backdrop-blur-sm"
+          className="w-full bg-white/90 dark:bg-gray-900/90 backdrop-blur-sm"
           onClick={() => {
             // model-viewer handles AR activation internally
             const mv = containerRef.current?.querySelector("model-viewer");

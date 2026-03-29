@@ -122,7 +122,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
           role="dialog"
           aria-modal="true"
           className={cn(
-            "absolute top-0 flex h-full w-80 flex-col bg-white shadow-xl",
+            "absolute top-0 flex h-full w-80 flex-col bg-white dark:bg-gray-900 shadow-xl",
             side === "right" && "right-0 animate-slide-in-from-right",
             side === "left" && "left-0 animate-slide-in-from-left",
             className,
@@ -155,7 +155,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h2
     ref={ref}
-    className={cn("text-lg font-semibold text-gray-900", className)}
+    className={cn("text-lg font-semibold text-gray-900 dark:text-gray-100", className)}
     {...props}
   />
 ));

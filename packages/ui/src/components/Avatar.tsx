@@ -40,7 +40,7 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
       <div
         ref={ref}
         className={cn(
-          "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-200",
+          "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700",
           sizeClasses[size],
           className,
         )}
@@ -54,7 +54,7 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
             onError={() => setImageError(true)}
           />
         ) : (
-          <span className="font-medium text-gray-600" aria-label={alt}>
+          <span className="font-medium text-gray-600 dark:text-gray-300" aria-label={alt}>
             {initials}
           </span>
         )}

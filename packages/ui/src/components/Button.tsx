@@ -12,9 +12,9 @@ const buttonVariants = cva(
         default:
           "bg-primary-600 text-white shadow hover:bg-primary-700 active:bg-primary-800",
         outline:
-          "border border-border bg-transparent text-gray-700 shadow-sm hover:bg-gray-50 active:bg-gray-100",
+          "border border-border bg-transparent text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700",
         ghost:
-          "text-gray-700 hover:bg-gray-100 active:bg-gray-200",
+          "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700",
         destructive:
           "bg-destructive text-white shadow-sm hover:bg-red-600 active:bg-red-700",
       },

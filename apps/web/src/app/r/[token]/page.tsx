@@ -88,7 +88,7 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
   // ---- Loading state ----
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-gray-50">
+      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="text-center">
           <Spinner size="lg" />
           <p className="mt-4 text-sm text-gray-500">Loading room...</p>
@@ -100,7 +100,7 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
   // ---- Error state ----
   if (error || !data) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center bg-gray-50">
+      <div className="flex h-screen flex-col items-center justify-center bg-gray-50 dark:bg-gray-950">
         <svg
           className="h-16 w-16 text-gray-300"
           fill="none"
@@ -114,8 +114,8 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
             d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
           />
         </svg>
-        <h1 className="mt-4 text-xl font-bold text-gray-900">Room Not Found</h1>
-        <p className="mt-2 text-sm text-gray-600">
+        <h1 className="mt-4 text-xl font-bold text-gray-900 dark:text-gray-100">Room Not Found</h1>
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           This shared room link may have expired or been revoked.
         </p>
         <Link href="/" className="mt-6">
@@ -130,7 +130,7 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
   const currency = project.currency ?? "USD";
 
   return (
-    <div className="flex h-screen flex-col bg-gray-50 lg:flex-row">
+    <div className="flex h-screen flex-col bg-gray-50 dark:bg-gray-950 lg:flex-row">
       {/* ------------------------------------------------------------------ */}
       {/* 3D Viewer */}
       {/* ------------------------------------------------------------------ */}
@@ -186,10 +186,10 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
       {/* ------------------------------------------------------------------ */}
       {/* Sidebar: item list + total */}
       {/* ------------------------------------------------------------------ */}
-      <aside className="flex w-full flex-col border-l border-gray-200 bg-white lg:w-96">
+      <aside className="flex w-full flex-col border-l border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 lg:w-96">
         {/* Header */}
-        <div className="border-b border-gray-200 px-5 py-4">
-          <h2 className="text-base font-semibold text-gray-900">
+        <div className="border-b border-gray-200 dark:border-gray-700 px-5 py-4">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
             Items in this room
           </h2>
           <p className="mt-0.5 text-xs text-gray-500">
@@ -204,18 +204,18 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
               No furniture placed yet.
             </div>
           ) : (
-            <ul className="divide-y divide-gray-100">
+            <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {items.map((item) => (
                 <li
                   key={item.id}
                   className={`flex items-center gap-3 px-5 py-3 transition-colors ${
-                    hoveredId === item.id ? "bg-primary-50" : "hover:bg-gray-50"
+                    hoveredId === item.id ? "bg-primary-50 dark:bg-primary-950" : "hover:bg-gray-50 dark:hover:bg-gray-800"
                   }`}
                   onMouseEnter={() => setHoveredId(item.id)}
                   onMouseLeave={() => setHoveredId(null)}
                 >
                   {/* Thumbnail */}
-                  <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                  <div className="relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
                     {item.thumbnail ? (
                       <Image
                         src={item.thumbnail}
@@ -250,7 +250,7 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
 
                   {/* Info */}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-gray-900">
+                    <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
                       {item.name}
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-primary">
@@ -284,10 +284,10 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
         </div>
 
         {/* Footer: total + CTA */}
-        <div className="border-t border-gray-200 bg-gray-50 px-5 py-4">
+        <div className="border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-5 py-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm text-gray-600">Total</span>
-            <span className="text-lg font-bold text-gray-900">
+            <span className="text-sm text-gray-600 dark:text-gray-400">Total</span>
+            <span className="text-lg font-bold text-gray-900 dark:text-gray-100">
               {formatPrice(totalPrice, currency)}
             </span>
           </div>

@@ -140,7 +140,7 @@ const DialogContent = React.forwardRef<HTMLDialogElement, DialogContentProps>(
       <dialog
         ref={mergedRef}
         className={cn(
-          "m-auto max-h-[85vh] w-full max-w-lg rounded-lg border border-border bg-white p-0 shadow-lg",
+          "m-auto max-h-[85vh] w-full max-w-lg rounded-lg border border-border bg-white dark:bg-gray-900 p-0 shadow-lg",
           "backdrop:bg-black/50 backdrop:backdrop-blur-sm",
           "open:animate-scale-in",
           className,
@@ -174,7 +174,7 @@ const DialogTitle = React.forwardRef<
   <h2
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight text-gray-900",
+      "text-lg font-semibold leading-none tracking-tight text-gray-900 dark:text-gray-100",
       className,
     )}
     {...props}

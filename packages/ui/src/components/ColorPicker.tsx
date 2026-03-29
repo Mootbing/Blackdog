@@ -82,7 +82,7 @@ const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
     return (
       <div ref={ref} className={cn("flex flex-col gap-3", className)} {...props}>
         {label && (
-          <label className="text-sm font-medium text-gray-700">{label}</label>
+          <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>
         )}
 
         {/* Color preview */}
@@ -106,7 +106,7 @@ const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
                   handleHexSubmit();
                 }
               }}
-              className="h-8 w-20 rounded border border-border bg-white px-2 text-sm font-mono uppercase text-gray-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              className="h-8 w-20 rounded border border-border bg-white dark:bg-gray-800 px-2 text-sm font-mono uppercase text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
               maxLength={6}
               aria-label="Hex color code"
             />
@@ -127,7 +127,7 @@ const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
                   "h-7 w-7 rounded-md border transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-1",
                   isSelected
                     ? "border-primary-600 ring-2 ring-primary-500"
-                    : "border-gray-200",
+                    : "border-gray-200 dark:border-gray-700",
                 )}
                 style={{ backgroundColor: swatch }}
                 onClick={() => selectColor(swatch)}
