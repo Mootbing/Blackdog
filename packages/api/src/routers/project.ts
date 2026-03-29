@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { Prisma } from "@milkdog/db";
 import { router, protectedProcedure } from "../trpc.js";
 import {
   createProjectSchema,
@@ -217,7 +218,7 @@ export const projectRouter = router({
             projectId: newProject.id,
             version: 1,
             label: "duplicated",
-            state: latestScene.state,
+            state: latestScene.state ?? Prisma.JsonNull,
             isActive: true,
           },
         });

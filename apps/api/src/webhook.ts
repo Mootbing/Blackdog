@@ -2,9 +2,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { PrismaClient } from "@milkdog/db";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", {
-  apiVersion: "2025-02-24.acacia",
-});
+const stripe = process.env.STRIPE_SECRET_KEY
+  ? new Stripe(process.env.STRIPE_SECRET_KEY)
+  : null;
 
 const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET ?? "";
 
@@ -42,6 +42,11 @@ export async function handleStripeWebhook(
   let event: Stripe.Event;
 
   try {
+    if (!stripe) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Stripe not configured" }));
+      return;
+    }
     const body = await collectBody(req);
     event = stripe.webhooks.constructEvent(body, sig, endpointSecret);
   } catch (err) {

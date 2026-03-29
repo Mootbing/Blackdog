@@ -1,8 +1,14 @@
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", {
-  apiVersion: "2025-02-24.acacia",
-});
+function getStripe() {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key) {
+    return null;
+  }
+  return new Stripe(key);
+}
+
+const stripe = getStripe();
 
 export interface CartLineItem {
   name: string;
@@ -34,6 +40,9 @@ export async function createCheckoutSession(
     }),
   );
 
+  if (!stripe) {
+    throw new Error('Stripe is not configured. Set STRIPE_SECRET_KEY env var.');
+  }
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     line_items: lineItems,

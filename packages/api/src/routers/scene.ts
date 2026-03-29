@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { Prisma } from "@milkdog/db";
 import { router, protectedProcedure } from "../trpc.js";
 import {
   loadSceneSchema,
@@ -249,7 +250,7 @@ export const sceneRouter = router({
           projectId: input.projectId,
           version: nextVersion,
           label: `rollback-from-v${input.version}`,
-          state: targetScene.state,
+          state: targetScene.state ?? Prisma.JsonNull,
           isActive: true,
         },
       });

@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { Prisma } from "@milkdog/db";
 import { router, protectedProcedure } from "../trpc.js";
 import { chatSchema, getHistorySchema, clearHistorySchema } from "@milkdog/validators";
 import { sendMessage } from "../lib/ai/aiClient.js";
@@ -209,7 +210,7 @@ export const assistantRouter = router({
           userId: ctx.session.user.id,
           role: "ASSISTANT",
           content: responseText,
-          toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+          toolCalls: toolCalls.length > 0 ? (toolCalls as unknown as Prisma.InputJsonValue) : undefined,
         },
       });
 

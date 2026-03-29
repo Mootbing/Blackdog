@@ -32,7 +32,7 @@ export const productsCollectionSchema = {
   default_sorting_field: "createdAt",
 };
 
-interface TypesenseProduct {
+export interface TypesenseProduct {
   id: string;
   name: string;
   description?: string;
