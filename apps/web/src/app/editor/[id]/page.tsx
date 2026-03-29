@@ -9,6 +9,7 @@ import type { EditorHandle } from "@blackdog/editor-3d";
 import { trpc } from "@/lib/trpc";
 import { SearchPanel } from "@/components/catalog/SearchPanel";
 import { ShareDialog } from "@/components/share/ShareDialog";
+import { RenderCapture } from "@/components/editor/RenderCapture";
 
 const Editor = dynamic(
   () => import("@blackdog/editor-3d").then((m) => m.Editor),
@@ -188,6 +189,9 @@ export default function EditorPage({ params }: EditorPageProps) {
           </div>
 
           <div className="mx-2 h-6 w-px bg-border" />
+
+          {/* AI Render */}
+          <RenderCapture editorRef={editorRef} />
 
           {/* Share */}
           <Tooltip content="Share">

@@ -42,6 +42,8 @@ export interface PlacedObject {
 
 export interface EditorHandle {
   placeProduct: (obj: PlacedObject) => void;
+  getPlacedObjects: () => PlacedObject[];
+  getRoomDimensions: () => { width: number; depth: number };
 }
 
 export interface EditorProps {
@@ -948,7 +950,11 @@ export const Editor = React.memo(
       setPlacedObjects((prev) => [...prev, obj]);
     }, []);
 
-    useImperativeHandle(ref, () => ({ placeProduct }), [placeProduct]);
+    useImperativeHandle(ref, () => ({
+      placeProduct,
+      getPlacedObjects: () => placedObjects,
+      getRoomDimensions: () => ({ width: computedWidth, depth: computedDepth }),
+    }), [placeProduct, placedObjects, computedWidth, computedDepth]);
 
     const handleMeasureClick = useCallback((point: [number, number, number]) => {
       if (!pendingStart) {
