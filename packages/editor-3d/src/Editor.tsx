@@ -324,9 +324,137 @@ function MeasureClickPlane({ onMeasureClick }: {
   );
 }
 
+// ─── Floorplan Room & Wall Rendering ─────────────────────────────────────────
+
+interface FloorplanRoomData {
+  id: string;
+  name: string;
+  boundaryPolygon: { x: number; z: number }[];
+  ceilingHeight: number;
+}
+
+interface FloorplanWallData {
+  id: string;
+  start: { x: number; z: number };
+  end: { x: number; z: number };
+  height: number;
+  thickness: number;
+}
+
+function FloorplanRoom({ room }: { room: FloorplanRoomData }) {
+  const shape = useMemo(() => {
+    if (!room.boundaryPolygon || room.boundaryPolygon.length < 3) return null;
+    const s = new THREE.Shape();
+    const pts = room.boundaryPolygon;
+    const first = pts[0]!;
+    s.moveTo(first.x, first.z);
+    for (let i = 1; i < pts.length; i++) {
+      const pt = pts[i]!;
+      s.lineTo(pt.x, pt.z);
+    }
+    s.closePath();
+    return s;
+  }, [room.boundaryPolygon]);
+
+  const centroid = useMemo(() => {
+    if (!room.boundaryPolygon || room.boundaryPolygon.length === 0) return { x: 0, z: 0 };
+    const cx = room.boundaryPolygon.reduce((sum, p) => sum + p.x, 0) / room.boundaryPolygon.length;
+    const cz = room.boundaryPolygon.reduce((sum, p) => sum + p.z, 0) / room.boundaryPolygon.length;
+    return { x: cx, z: cz };
+  }, [room.boundaryPolygon]);
+
+  if (!shape) return null;
+
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow>
+        <extrudeGeometry args={[shape, { depth: 0.02, bevelEnabled: false }]} />
+        <meshStandardMaterial color="#f5e6d3" side={THREE.DoubleSide} />
+      </mesh>
+      <Html position={[centroid.x, 0.05, centroid.z]} center>
+        <div style={{
+          background: 'rgba(0,0,0,0.6)',
+          color: 'white',
+          padding: '2px 8px',
+          borderRadius: '4px',
+          fontSize: '11px',
+          whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+        }}>
+          {room.name}
+        </div>
+      </Html>
+    </group>
+  );
+}
+
+function FloorplanWall({ wall }: { wall: FloorplanWallData }) {
+  const wallGeom = useMemo(() => {
+    const dx = wall.end.x - wall.start.x;
+    const dz = wall.end.z - wall.start.z;
+    const len = Math.sqrt(dx * dx + dz * dz);
+    const angle = Math.atan2(dz, dx);
+    const cx = (wall.start.x + wall.end.x) / 2;
+    const cz = (wall.start.z + wall.end.z) / 2;
+    return {
+      position: [cx, wall.height / 2, cz] as [number, number, number],
+      rotation: [0, -angle, 0] as [number, number, number],
+      length: len,
+    };
+  }, [wall]);
+
+  if (wallGeom.length < 0.01) return null;
+
+  return (
+    <mesh position={wallGeom.position} rotation={wallGeom.rotation} castShadow receiveShadow>
+      <boxGeometry args={[wallGeom.length, wall.height, wall.thickness]} />
+      <meshStandardMaterial color="#e8e8e8" />
+    </mesh>
+  );
+}
+
+function useFloorplanData(sceneState?: SceneState) {
+  return useMemo(() => {
+    if (!sceneState) return { rooms: [] as FloorplanRoomData[], walls: [] as FloorplanWallData[], hasFloorplan: false };
+
+    const state = sceneState as any;
+    const rooms: FloorplanRoomData[] = [];
+    const walls: FloorplanWallData[] = [];
+
+    if (Array.isArray(state.rooms)) {
+      for (const room of state.rooms) {
+        if (room.boundaryPolygon && Array.isArray(room.boundaryPolygon) && room.boundaryPolygon.length >= 3) {
+          rooms.push({
+            id: room.id ?? `room-${rooms.length}`,
+            name: room.name ?? 'Room',
+            boundaryPolygon: room.boundaryPolygon,
+            ceilingHeight: room.ceilingHeight ?? 2.8,
+          });
+        }
+      }
+    }
+
+    if (Array.isArray(state.wallSegments)) {
+      for (const wall of state.wallSegments) {
+        if (wall.start && wall.end) {
+          walls.push({
+            id: wall.id ?? `wall-${walls.length}`,
+            start: wall.start,
+            end: wall.end,
+            height: wall.height ?? 2.8,
+            thickness: wall.thickness ?? 0.15,
+          });
+        }
+      }
+    }
+
+    return { rooms, walls, hasFloorplan: rooms.length > 0 };
+  }, [sceneState]);
+}
+
 // ─── Scene Content ───────────────────────────────────────────────────────────
 
-function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement }: {
+function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState }: {
   placedObjects: PlacedObject[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -335,10 +463,13 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   measurements: Measurement[];
   onMeasureClick: (point: [number, number, number]) => void;
   onDeleteMeasurement: (id: string) => void;
+  sceneState?: SceneState;
 }) {
   const handleBackgroundClick = useCallback(() => {
     onSelect(null);
   }, [onSelect]);
+
+  const { rooms, walls, hasFloorplan } = useFloorplanData(sceneState);
 
   return (
     <>
@@ -379,16 +510,36 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
         enableDamping
         dampingFactor={0.1}
       />
-      {/* Floor plane */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-        onClick={handleBackgroundClick}
-      >
-        <planeGeometry args={[20, 20]} />
-        <meshStandardMaterial color="#f5f5f0" />
-      </mesh>
-      {/* Placed furniture */}
+
+      {hasFloorplan ? (
+        <>
+          {rooms.map((room) => (
+            <FloorplanRoom key={room.id} room={room} />
+          ))}
+          {walls.map((wall) => (
+            <FloorplanWall key={wall.id} wall={wall} />
+          ))}
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, -0.01, 0]}
+            receiveShadow
+            onClick={handleBackgroundClick}
+          >
+            <planeGeometry args={[100, 100]} />
+            <meshStandardMaterial color="#f5f5f0" transparent opacity={0} />
+          </mesh>
+        </>
+      ) : (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          receiveShadow
+          onClick={handleBackgroundClick}
+        >
+          <planeGeometry args={[20, 20]} />
+          <meshStandardMaterial color="#f5f5f0" />
+        </mesh>
+      )}
+
       {placedObjects.map((obj) => (
         <PlacedItem
           key={obj.id}
@@ -397,13 +548,10 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
           onSelect={onSelect}
         />
       ))}
-      {/* Measurement overlay — captures clicks when measure mode is active */}
       {measureMode && (
         <MeasureClickPlane onMeasureClick={onMeasureClick} />
       )}
-      {/* Pending start point indicator */}
       {pendingStart && <MeasurePendingPoint point={pendingStart} />}
-      {/* Completed measurements */}
       {measurements.map((m) => (
         <MeasurementDisplay key={m.id} measurement={m} onDelete={onDeleteMeasurement} />
       ))}
@@ -747,6 +895,7 @@ export const Editor = React.memo(
             measurements={measurements}
             onMeasureClick={handleMeasureClick}
             onDeleteMeasurement={handleDeleteMeasurement}
+            sceneState={sceneState}
           />
         </Canvas>
         {/* ─── Measurement Toolbar Overlay ─────────────────────────────── */}
