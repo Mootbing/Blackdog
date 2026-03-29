@@ -59,6 +59,7 @@ export default function EditorPage({ params }: EditorPageProps) {
       dimensions: dims,
       color: randomPastel(),
       modelUrl: product.modelUrl ?? null,
+      price: product.price ?? 0,
     });
   }, []);
 
@@ -224,6 +225,7 @@ export default function EditorPage({ params }: EditorPageProps) {
             ref={editorRef}
             projectId={projectId}
             sceneState={project.scenes?.[0]?.state as any}
+            budget={project.budget ? Number(project.budget) : undefined}
             onSave={(state) => {
               saveMutation.mutate({
                 projectId,

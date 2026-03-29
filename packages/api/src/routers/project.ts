@@ -85,6 +85,8 @@ export const projectRouter = router({
           name: input.name,
           description: input.description,
           address: input.address,
+          latitude: input.latitude,
+          longitude: input.longitude,
           budget: input.budget,
           currency: input.currency,
         },

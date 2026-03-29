@@ -173,6 +173,7 @@ export const shareRouter = router({
 
   /**
    * Get a shared room (public — loads project + scene by share token).
+   * Hydrates scene objects with product variant details (name, price, thumbnail, vendor links).
    */
   getSharedRoom: publicProcedure
     .input(z.object({ shareToken: z.string() }))
@@ -201,6 +202,97 @@ export const shareRouter = router({
         });
       }
 
+      const scene = project.scenes[0] ?? null;
+
+      // Hydrate scene objects with product variant details
+      let items: Array<{
+        id: string;
+        productVariantId: string;
+        name: string;
+        price: number;
+        currency: string;
+        thumbnail: string | null;
+        colorHex: string | null;
+        dimWidth: number | null;
+        dimHeight: number | null;
+        dimDepth: number | null;
+        vendorName: string | null;
+        vendorUrl: string | null;
+        position: { x: number; y: number; z: number };
+        rotation: { x: number; y: number; z: number };
+        scale: { x: number; y: number; z: number };
+      }> = [];
+
+      if (scene) {
+        const sceneState = scene.state as {
+          objects?: Array<{
+            id: string;
+            productVariantId?: string;
+            position: { x: number; y: number; z: number };
+            rotation: { x: number; y: number; z: number };
+            scale: { x: number; y: number; z: number };
+          }>;
+        };
+
+        const variantIds = (sceneState.objects ?? [])
+          .map((o) => o.productVariantId)
+          .filter((id): id is string => !!id);
+
+        if (variantIds.length > 0) {
+          const variants = await ctx.db.productVariant.findMany({
+            where: { id: { in: variantIds } },
+            select: {
+              id: true,
+              name: true,
+              price: true,
+              thumbnail: true,
+              colorHex: true,
+              product: {
+                select: {
+                  dimWidth: true,
+                  dimHeight: true,
+                  dimDepth: true,
+                },
+              },
+              vendorMappings: {
+                take: 1,
+                select: {
+                  vendorName: true,
+                  vendorUrl: true,
+                  affiliateUrl: true,
+                },
+              },
+            },
+          });
+
+          const variantMap = new Map(variants.map((v) => [v.id, v]));
+
+          items = (sceneState.objects ?? [])
+            .filter((o) => o.productVariantId && variantMap.has(o.productVariantId))
+            .map((o) => {
+              const v = variantMap.get(o.productVariantId!)!;
+              const vendor = v.vendorMappings[0];
+              return {
+                id: o.id,
+                productVariantId: o.productVariantId!,
+                name: v.name,
+                price: Number(v.price),
+                currency: project.currency,
+                thumbnail: v.thumbnail,
+                colorHex: v.colorHex,
+                dimWidth: v.product.dimWidth,
+                dimHeight: v.product.dimHeight,
+                dimDepth: v.product.dimDepth,
+                vendorName: vendor?.vendorName ?? null,
+                vendorUrl: vendor?.affiliateUrl ?? vendor?.vendorUrl ?? null,
+                position: o.position,
+                rotation: o.rotation,
+                scale: o.scale,
+              };
+            });
+        }
+      }
+
       return {
         project: {
           id: project.id,
@@ -210,7 +302,8 @@ export const shareRouter = router({
           budget: project.budget,
           currency: project.currency,
         },
-        scene: project.scenes[0] ?? null,
+        scene,
+        items,
       };
     }),
 });

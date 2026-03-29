@@ -6,6 +6,137 @@ import { useSession } from "next-auth/react";
 import { Button, Input, Card, CardContent, CardFooter, Spinner } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 import { AddressInput } from "@/components/project/AddressInput";
+import type { Room, WallSegment } from "@blackdog/types";
+
+interface FloorplanAIResponse {
+  rooms: {
+    name: string;
+    polygon: [number, number][];
+    ceilingHeight: number;
+  }[];
+  walls: {
+    start: [number, number];
+    end: [number, number];
+    thickness: number;
+  }[];
+  doors: {
+    position: [number, number];
+    width: number;
+  }[];
+  windows: {
+    wallStart: [number, number];
+    wallEnd: [number, number];
+    position: [number, number];
+    width: number;
+  }[];
+  overallWidth: number;
+  overallDepth: number;
+  scale: string;
+}
+
+function convertAIResponseToSceneState(aiData: FloorplanAIResponse) {
+  // Convert AI rooms to Scene Room format
+  const rooms: Room[] = aiData.rooms.map((aiRoom, idx) => ({
+    id: `room-${idx}`,
+    name: aiRoom.name,
+    roomType: inferRoomType(aiRoom.name),
+    boundaryPolygon: aiRoom.polygon.map(([x, z]) => ({ x, z })),
+    wallSegments: [],
+    floorMaterial: { type: "hardwood" },
+    wallMaterials: {},
+    ceilingHeight: aiRoom.ceilingHeight ?? 2.8,
+  }));
+
+  // Convert AI walls to WallSegment format
+  const wallSegments: WallSegment[] = aiData.walls.map((aiWall, idx) => {
+    const wallId = `wall-${idx}`;
+    return {
+      id: wallId,
+      start: { x: aiWall.start[0], z: aiWall.start[1] },
+      end: { x: aiWall.end[0], z: aiWall.end[1] },
+      height: 2.8,
+      thickness: aiWall.thickness ?? 0.15,
+    };
+  });
+
+  // Assign wall IDs to rooms (associate walls that share edges with room polygons)
+  rooms.forEach((room) => {
+    room.wallSegments = wallSegments
+      .filter((wall) => {
+        // Check if this wall segment is along one of the room's edges
+        return room.boundaryPolygon.some((p1, i) => {
+          const p2 = room.boundaryPolygon[(i + 1) % room.boundaryPolygon.length]!;
+          return isWallAlongEdge(wall, p1, p2);
+        });
+      })
+      .map((w) => w.id);
+  });
+
+  return {
+    rooms,
+    wallSegments,
+    doorways: aiData.doors.map((d, idx) => ({
+      id: `door-${idx}`,
+      roomA: "",
+      roomB: "",
+      position: { x: d.position[0], y: 0, z: d.position[1] },
+      width: d.width,
+      height: 2.1,
+    })),
+    objects: [],
+    measurements: [],
+    windows: aiData.windows.map((w, idx) => ({
+      id: `window-${idx}`,
+      wallId: "",
+      position: { x: w.position[0], y: 1.2, z: w.position[1] },
+      width: w.width,
+      height: 1.2,
+      sillHeight: 0.9,
+    })),
+    northBearing: 0,
+  };
+}
+
+function inferRoomType(name: string): Room["roomType"] {
+  const lower = name.toLowerCase();
+  if (lower.includes("living")) return "living_room";
+  if (lower.includes("bed")) return "bedroom";
+  if (lower.includes("kitchen")) return "kitchen";
+  if (lower.includes("bath") || lower.includes("wc") || lower.includes("toilet")) return "bathroom";
+  if (lower.includes("dining")) return "dining_room";
+  if (lower.includes("office") || lower.includes("study")) return "office";
+  if (lower.includes("hall") || lower.includes("corridor") || lower.includes("entry")) return "hallway";
+  if (lower.includes("closet") || lower.includes("storage") || lower.includes("wardrobe")) return "closet";
+  if (lower.includes("laundry")) return "laundry";
+  return "other";
+}
+
+function isWallAlongEdge(
+  wall: WallSegment,
+  p1: { x: number; z: number },
+  p2: { x: number; z: number },
+): boolean {
+  const tolerance = 0.3;
+  const wallDx = wall.end.x - wall.start.x;
+  const wallDz = wall.end.z - wall.start.z;
+  const edgeDx = p2.x - p1.x;
+  const edgeDz = p2.z - p1.z;
+
+  // Check if they are roughly parallel
+  const cross = Math.abs(wallDx * edgeDz - wallDz * edgeDx);
+  const wallLen = Math.sqrt(wallDx * wallDx + wallDz * wallDz);
+  const edgeLen = Math.sqrt(edgeDx * edgeDx + edgeDz * edgeDz);
+  if (wallLen < 0.01 || edgeLen < 0.01) return false;
+  if (cross / (wallLen * edgeLen) > 0.1) return false;
+
+  // Check if wall midpoint is close to the edge
+  const midX = (wall.start.x + wall.end.x) / 2;
+  const midZ = (wall.start.z + wall.end.z) / 2;
+  const edgeMidX = (p1.x + p2.x) / 2;
+  const edgeMidZ = (p1.z + p2.z) / 2;
+  const dist = Math.sqrt((midX - edgeMidX) ** 2 + (midZ - edgeMidZ) ** 2);
+  return dist < tolerance + Math.max(wallLen, edgeLen) / 2;
+}
 
 export default function NewProjectPage() {
   const router = useRouter();
@@ -13,14 +144,15 @@ export default function NewProjectPage() {
 
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
+  const [latitude, setLatitude] = useState<number | undefined>();
+  const [longitude, setLongitude] = useState<number | undefined>();
   const [budget, setBudget] = useState("");
   const [floorplan, setFloorplan] = useState<File | null>(null);
+  const [isParsingFloorplan, setIsParsingFloorplan] = useState(false);
+  const [floorplanError, setFloorplanError] = useState<string | null>(null);
 
-  const createProject = trpc.project.create.useMutation({
-    onSuccess: (project) => {
-      router.push(`/editor/${project.id}`);
-    },
-  });
+  const createProject = trpc.project.create.useMutation();
+  const saveScene = trpc.scene.save.useMutation();
 
   if (status === "loading") {
     return (
@@ -39,14 +171,68 @@ export default function NewProjectPage() {
     );
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFloorplanError(null);
 
-    createProject.mutate({
-      name: name || "Untitled Project",
-      address: address || undefined,
-      budget: budget ? parseFloat(budget) : undefined,
-    });
+    let parsedSceneState = null;
+
+    // If a floorplan is uploaded, parse it with AI first
+    if (floorplan) {
+      setIsParsingFloorplan(true);
+      try {
+        const formData = new FormData();
+        formData.append("image", floorplan);
+
+        const response = await fetch("/api/ai/floorplan", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (response.ok) {
+          const aiData: FloorplanAIResponse = await response.json();
+          parsedSceneState = convertAIResponseToSceneState(aiData);
+        } else {
+          const errorData = await response.json().catch(() => ({}));
+          setFloorplanError(
+            errorData.error || "Floorplan analysis failed. Creating project with empty room.",
+          );
+        }
+      } catch {
+        setFloorplanError("Floorplan analysis failed. Creating project with empty room.");
+      } finally {
+        setIsParsingFloorplan(false);
+      }
+    }
+
+    // Create the project
+    try {
+      const project = await createProject.mutateAsync({
+        name: name || "Untitled Project",
+        address: address || undefined,
+        latitude,
+        longitude,
+        budget: budget ? parseFloat(budget) : undefined,
+      });
+
+      // If we have parsed scene state, save it as the initial scene
+      if (parsedSceneState) {
+        try {
+          await saveScene.mutateAsync({
+            projectId: project.id,
+            label: "ai-floorplan",
+            state: parsedSceneState,
+          });
+        } catch {
+          // Scene save failed, but project was created -- proceed anyway
+          console.error("Failed to save AI-parsed scene state");
+        }
+      }
+
+      router.push(`/editor/${project.id}`);
+    } catch {
+      // createProject error is handled by tRPC/react-query
+    }
   };
 
   return (
@@ -83,7 +269,13 @@ export default function NewProjectPage() {
               <div className="mt-1">
                 <AddressInput
                   value={address}
-                  onChange={setAddress}
+                  onChange={(value, geo) => {
+                    setAddress(value);
+                    if (geo) {
+                      setLatitude(geo.latitude);
+                      setLongitude(geo.longitude);
+                    }
+                  }}
                   placeholder="Enter the property address..."
                 />
               </div>
@@ -179,6 +371,32 @@ export default function NewProjectPage() {
             </div>
           </CardContent>
 
+          {/* AI Parsing Status */}
+          {isParsingFloorplan && (
+            <CardContent className="border-t border-border">
+              <div className="flex items-center gap-3 rounded-lg bg-blue-50 p-4">
+                <Spinner size="sm" />
+                <div>
+                  <p className="text-sm font-medium text-blue-900">
+                    AI is analyzing your floorplan...
+                  </p>
+                  <p className="text-xs text-blue-700">
+                    Extracting rooms, walls, doors, and windows
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          )}
+
+          {/* Floorplan Error */}
+          {floorplanError && !isParsingFloorplan && (
+            <CardContent className="border-t border-border">
+              <div className="rounded-lg bg-amber-50 p-4">
+                <p className="text-sm text-amber-800">{floorplanError}</p>
+              </div>
+            </CardContent>
+          )}
+
           <CardFooter className="flex justify-end gap-3 border-t border-border pt-6">
             <Button
               type="button"
@@ -189,10 +407,12 @@ export default function NewProjectPage() {
             </Button>
             <Button
               type="submit"
-              disabled={createProject.isPending}
+              disabled={createProject.isPending || isParsingFloorplan}
             >
-              {createProject.isPending && <Spinner size="sm" className="mr-2" />}
-              Create Project
+              {(createProject.isPending || isParsingFloorplan) && (
+                <Spinner size="sm" className="mr-2" />
+              )}
+              {isParsingFloorplan ? "Analyzing Floorplan..." : "Create Project"}
             </Button>
           </CardFooter>
         </Card>

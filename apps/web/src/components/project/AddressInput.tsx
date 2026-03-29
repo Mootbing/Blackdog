@@ -3,15 +3,22 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Input } from "@blackdog/ui";
 
+interface GeocodedAddress {
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
 interface AddressInputProps {
   value: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, geo?: GeocodedAddress) => void;
   placeholder?: string;
 }
 
 interface Suggestion {
-  id: string;
-  description: string;
+  display_name: string;
+  lat: number;
+  lon: number;
 }
 
 export function AddressInput({ value, onChange, placeholder }: AddressInputProps) {
@@ -30,17 +37,19 @@ export function AddressInput({ value, onChange, placeholder }: AddressInputProps
 
     setIsFetching(true);
 
-    // Placeholder for Google Places API integration
-    // In production, this would call the Places Autocomplete API
-    const mockSuggestions: Suggestion[] = [
-      { id: "1", description: `${query}, New York, NY, USA` },
-      { id: "2", description: `${query}, Los Angeles, CA, USA` },
-      { id: "3", description: `${query}, Chicago, IL, USA` },
-    ];
-
-    setSuggestions(mockSuggestions);
-    setIsOpen(true);
-    setIsFetching(false);
+    try {
+      const resp = await fetch(
+        `/api/geocode?q=${encodeURIComponent(query)}`,
+      );
+      const data = (await resp.json()) as { results: Suggestion[] };
+      setSuggestions(data.results);
+      setIsOpen(data.results.length > 0);
+    } catch {
+      setSuggestions([]);
+      setIsOpen(false);
+    } finally {
+      setIsFetching(false);
+    }
   }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -57,7 +66,11 @@ export function AddressInput({ value, onChange, placeholder }: AddressInputProps
   };
 
   const handleSelect = (suggestion: Suggestion) => {
-    onChange(suggestion.description);
+    onChange(suggestion.display_name, {
+      address: suggestion.display_name,
+      latitude: suggestion.lat,
+      longitude: suggestion.lon,
+    });
     setIsOpen(false);
     setSuggestions([]);
   };
@@ -91,10 +104,16 @@ export function AddressInput({ value, onChange, placeholder }: AddressInputProps
         }}
       />
 
+      {isFetching && (
+        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600" />
+        </div>
+      )}
+
       {isOpen && suggestions.length > 0 && (
         <ul className="absolute z-20 mt-1 w-full rounded-lg border border-border bg-white py-1 shadow-lg">
-          {suggestions.map((suggestion) => (
-            <li key={suggestion.id}>
+          {suggestions.map((suggestion, index) => (
+            <li key={`${suggestion.lat}-${suggestion.lon}-${index}`}>
               <button
                 type="button"
                 onClick={() => handleSelect(suggestion)}
@@ -110,7 +129,7 @@ export function AddressInput({ value, onChange, placeholder }: AddressInputProps
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
                 </svg>
-                {suggestion.description}
+                {suggestion.display_name}
               </button>
             </li>
           ))}

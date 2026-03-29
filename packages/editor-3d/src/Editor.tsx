@@ -1,9 +1,34 @@
-import React, { Suspense, useEffect, useRef, useState, useCallback, useImperativeHandle, forwardRef } from 'react';
+import React, { Suspense, useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Grid, Edges, useGLTF, Html } from '@react-three/drei';
 import type { SceneState } from '@blackdog/types';
 import { useEditorStore } from './store/editorStore';
+
+// ─── Chat Types ───────────────────────────────────────────────────────────────
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  suggestions?: AISuggestion[];
+}
+
+interface AISuggestion {
+  name: string;
+  id: string;
+  reason: string;
+  dimensions?: { width: number; height: number; depth: number };
+  color?: string;
+  price?: number;
+}
+
+export interface Measurement {
+  id: string;
+  start: [number, number, number];
+  end: [number, number, number];
+  distance: number;
+}
 
 export interface PlacedObject {
   id: string;
@@ -12,6 +37,7 @@ export interface PlacedObject {
   dimensions: { width: number; height: number; depth: number };
   color: string;
   modelUrl?: string | null;
+  price: number;
 }
 
 export interface EditorHandle {
@@ -22,6 +48,7 @@ export interface EditorProps {
   projectId: string;
   sceneState?: SceneState;
   onSave?: (state: SceneState) => void;
+  budget?: number;
 }
 
 // Renders an actual GLB model from Amazon's CDN
@@ -129,10 +156,11 @@ class ModelErrorBoundary extends React.Component<
 }
 
 // Single placed furniture item — tries GLB first, falls back to box
-function PlacedItem({ obj, selected, onSelect }: {
+function PlacedItem({ obj, selected, onSelect, meshRefCallback }: {
   obj: PlacedObject;
   selected: boolean;
   onSelect: (id: string | null) => void;
+  meshRefCallback?: (id: string, node: THREE.Group | null) => void;
 }) {
   const handleClick = useCallback(
     (e: { stopPropagation: () => void }) => {
@@ -141,6 +169,10 @@ function PlacedItem({ obj, selected, onSelect }: {
     },
     [obj.id, onSelect],
   );
+
+  const setRef = useCallback((node: THREE.Group | null) => {
+    meshRefCallback?.(obj.id, node);
+  }, [obj.id, meshRefCallback]);
 
   const fallback = (
     <FallbackBox
@@ -152,7 +184,7 @@ function PlacedItem({ obj, selected, onSelect }: {
   );
 
   return (
-    <group position={[obj.position[0], obj.position[1], obj.position[2]]}>
+    <group ref={setRef} position={[obj.position[0], obj.position[1], obj.position[2]]}>
       {obj.modelUrl ? (
         <ModelErrorBoundary fallback={fallback}>
           <Suspense fallback={<LoadingIndicator name={obj.name} />}>
@@ -189,10 +221,120 @@ function PlacedItem({ obj, selected, onSelect }: {
   );
 }
 
-function SceneContent({ placedObjects, selectedId, onSelect }: {
+// ─── Measurement Components ──────────────────────────────────────────────────
+
+// Renders a single measurement: dashed line + endpoint spheres + distance label
+function MeasurementDisplay({ measurement, onDelete }: {
+  measurement: Measurement;
+  onDelete: (id: string) => void;
+}) {
+  const { start, end, distance, id } = measurement;
+  const midpoint: [number, number, number] = [
+    (start[0] + end[0]) / 2,
+    (start[1] + end[1]) / 2,
+    (start[2] + end[2]) / 2,
+  ];
+
+  const lineObj = useMemo(() => {
+    const geometry = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(...start),
+      new THREE.Vector3(...end),
+    ]);
+    const material = new THREE.LineDashedMaterial({
+      color: 0xff4444,
+      dashSize: 0.15,
+      gapSize: 0.08,
+      linewidth: 1,
+    });
+    const line = new THREE.Line(geometry, material);
+    line.computeLineDistances();
+    return line;
+  }, [start, end]);
+
+  return (
+    <group>
+      <primitive object={lineObj} />
+      {/* Start endpoint */}
+      <mesh position={start}>
+        <sphereGeometry args={[0.06, 16, 16]} />
+        <meshBasicMaterial color="#ff4444" />
+      </mesh>
+      {/* End endpoint */}
+      <mesh position={end}>
+        <sphereGeometry args={[0.06, 16, 16]} />
+        <meshBasicMaterial color="#ff4444" />
+      </mesh>
+      {/* Distance label — click to delete */}
+      <Html position={midpoint} center>
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(id);
+          }}
+          style={{
+            background: 'rgba(200, 30, 30, 0.85)',
+            color: 'white',
+            padding: '2px 8px',
+            borderRadius: '4px',
+            fontSize: '12px',
+            fontWeight: 'bold',
+            whiteSpace: 'nowrap',
+            cursor: 'pointer',
+            userSelect: 'none',
+            border: '1px solid rgba(255,255,255,0.3)',
+          }}
+          title="Click to delete measurement"
+        >
+          {distance.toFixed(2)}m
+        </div>
+      </Html>
+    </group>
+  );
+}
+
+// Renders a preview sphere at the pending start point
+function MeasurePendingPoint({ point }: { point: [number, number, number] }) {
+  return (
+    <mesh position={point}>
+      <sphereGeometry args={[0.08, 16, 16]} />
+      <meshBasicMaterial color="#ff0000" />
+    </mesh>
+  );
+}
+
+// Invisible overlay that captures clicks for measurement mode
+function MeasureClickPlane({ onMeasureClick }: {
+  onMeasureClick: (point: [number, number, number]) => void;
+}) {
+  const handleClick = useCallback((e: any) => {
+    e.stopPropagation();
+    const point = e.point;
+    onMeasureClick([point.x, point.y, point.z]);
+  }, [onMeasureClick]);
+
+  return (
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, 0.001, 0]}
+      onClick={handleClick}
+    >
+      <planeGeometry args={[100, 100]} />
+      <meshBasicMaterial visible={false} />
+    </mesh>
+  );
+}
+
+// ─── Scene Content ───────────────────────────────────────────────────────────
+
+function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement }: {
   placedObjects: PlacedObject[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  measureMode: boolean;
+  pendingStart: [number, number, number] | null;
+  measurements: Measurement[];
+  onMeasureClick: (point: [number, number, number]) => void;
+  onDeleteMeasurement: (id: string) => void;
 }) {
   const handleBackgroundClick = useCallback(() => {
     onSelect(null);
@@ -255,18 +397,269 @@ function SceneContent({ placedObjects, selectedId, onSelect }: {
           onSelect={onSelect}
         />
       ))}
+      {/* Measurement overlay — captures clicks when measure mode is active */}
+      {measureMode && (
+        <MeasureClickPlane onMeasureClick={onMeasureClick} />
+      )}
+      {/* Pending start point indicator */}
+      {pendingStart && <MeasurePendingPoint point={pendingStart} />}
+      {/* Completed measurements */}
+      {measurements.map((m) => (
+        <MeasurementDisplay key={m.id} measurement={m} onDelete={onDeleteMeasurement} />
+      ))}
     </>
   );
 }
 
+// ─── Budget helpers ──────────────────────────────────────────────────────────
+
+function formatCurrency(amount: number): string {
+  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+}
+
+function budgetBarColor(percentage: number): string {
+  if (percentage >= 90) return '#ef4444'; // red
+  if (percentage >= 70) return '#eab308'; // yellow
+  return '#22c55e'; // green
+}
+
+// ─── Budget Bar Component ────────────────────────────────────────────────────
+
+function BudgetBarOverlay({ placedObjects, budget, onRemove }: {
+  placedObjects: PlacedObject[];
+  budget?: number;
+  onRemove: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  const total = useMemo(
+    () => placedObjects.reduce((sum, obj) => sum + (obj.price ?? 0), 0),
+    [placedObjects],
+  );
+
+  const percentage = budget && budget > 0 ? (total / budget) * 100 : 0;
+  const barColor = budgetBarColor(percentage);
+
+  const sortedItems = useMemo(
+    () => [...placedObjects].sort((a, b) => (b.price ?? 0) - (a.price ?? 0)),
+    [placedObjects],
+  );
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        zIndex: 40,
+        pointerEvents: 'auto',
+      }}
+    >
+      {/* Cost Breakdown Panel */}
+      {expanded && (
+        <div
+          style={{
+            background: 'rgba(255, 255, 255, 0.97)',
+            borderTop: '1px solid #e5e7eb',
+            maxHeight: 280,
+            overflowY: 'auto',
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '8px 16px',
+              borderBottom: '1px solid #f0f0f0',
+            }}
+          >
+            <span style={{ fontSize: 13, fontWeight: 600, color: '#333' }}>
+              Cost Breakdown
+            </span>
+            <button
+              onClick={() => setExpanded(false)}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: 16,
+                color: '#999',
+                padding: '2px 6px',
+                lineHeight: 1,
+              }}
+            >
+              {'\u2715'}
+            </button>
+          </div>
+
+          {sortedItems.length === 0 ? (
+            <div style={{ padding: 16, textAlign: 'center', color: '#999', fontSize: 13 }}>
+              No items placed yet
+            </div>
+          ) : (
+            <>
+              {sortedItems.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '8px 16px',
+                    borderBottom: '1px solid #f0f0f0',
+                    fontSize: 13,
+                    gap: 8,
+                  }}
+                >
+                  <span
+                    style={{
+                      flex: 1,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      color: '#333',
+                    }}
+                  >
+                    {item.name}
+                  </span>
+                  <span style={{ fontWeight: 600, color: '#333', minWidth: 60, textAlign: 'right' }}>
+                    {formatCurrency(item.price ?? 0)}
+                  </span>
+                  <button
+                    onClick={() => onRemove(item.id)}
+                    style={{
+                      background: 'none',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontSize: 11,
+                      color: '#dc2626',
+                      padding: '2px 8px',
+                      lineHeight: 1.4,
+                    }}
+                    title={`Remove ${item.name}`}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  padding: '10px 16px',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  color: '#333',
+                  borderTop: '2px solid #e5e7eb',
+                }}
+              >
+                <span>Total</span>
+                <span>{formatCurrency(total)}</span>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Budget Bar */}
+      <div
+        style={{
+          background: 'rgba(255, 255, 255, 0.95)',
+          borderTop: '1px solid #e5e7eb',
+          backdropFilter: 'blur(8px)',
+          cursor: 'pointer',
+          userSelect: 'none',
+        }}
+        onClick={() => setExpanded((prev) => !prev)}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            padding: '8px 16px',
+            gap: 12,
+          }}
+        >
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#333', flexShrink: 0 }}>
+            Total: {formatCurrency(total)}
+            {budget != null && (
+              <span style={{ color: '#666', fontWeight: 400 }}>
+                {' / '}{formatCurrency(budget)}
+              </span>
+            )}
+          </span>
+
+          {budget != null && budget > 0 && (
+            <div
+              style={{
+                flex: 1,
+                maxWidth: 300,
+                height: 8,
+                background: '#e5e7eb',
+                borderRadius: 4,
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.min(percentage, 100)}%`,
+                  background: barColor,
+                  borderRadius: 4,
+                  transition: 'width 0.3s ease, background 0.3s ease',
+                }}
+              />
+            </div>
+          )}
+
+          {budget != null && (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: total > budget ? '#dc2626' : '#16a34a',
+                flexShrink: 0,
+              }}
+            >
+              {total > budget
+                ? `Over by ${formatCurrency(total - budget)}`
+                : `${formatCurrency(budget - total)} remaining`}
+            </span>
+          )}
+
+          <span
+            style={{
+              fontSize: 14,
+              color: '#666',
+              transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: 'transform 0.2s',
+              flexShrink: 0,
+            }}
+          >
+            {'\u25B2'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Editor ──────────────────────────────────────────────────────────────────
+
 export const Editor = React.memo(
   forwardRef<EditorHandle, EditorProps>(function Editor(
-    { projectId, sceneState, onSave },
+    { projectId, sceneState, onSave, budget },
     ref,
   ) {
     const initializedRef = useRef(false);
     const [placedObjects, setPlacedObjects] = useState<PlacedObject[]>([]);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [measurements, setMeasurements] = useState<Measurement[]>([]);
+    const [measureMode, setMeasureMode] = useState(false);
+    const [pendingStart, setPendingStart] = useState<[number, number, number] | null>(null);
 
     useEffect(() => {
       if (initializedRef.current) return;
@@ -282,20 +675,63 @@ export const Editor = React.memo(
 
     useImperativeHandle(ref, () => ({ placeProduct }), [placeProduct]);
 
+    // ─── Measurement handlers ──────────────────────────────────────────
+
+    const handleMeasureClick = useCallback((point: [number, number, number]) => {
+      if (!pendingStart) {
+        // First click: set start point
+        setPendingStart(point);
+      } else {
+        // Second click: compute distance and add measurement
+        const dx = point[0] - pendingStart[0];
+        const dy = point[1] - pendingStart[1];
+        const dz = point[2] - pendingStart[2];
+        const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        const newMeasurement: Measurement = {
+          id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          start: pendingStart,
+          end: point,
+          distance,
+        };
+        setMeasurements((prev) => [...prev, newMeasurement]);
+        setPendingStart(null);
+      }
+    }, [pendingStart]);
+
+    const handleDeleteMeasurement = useCallback((id: string) => {
+      setMeasurements((prev) => prev.filter((m) => m.id !== id));
+    }, []);
+
+    const handleClearMeasurements = useCallback(() => {
+      setMeasurements([]);
+      setPendingStart(null);
+    }, []);
+
+    const toggleMeasureMode = useCallback(() => {
+      setMeasureMode((prev) => {
+        if (prev) setPendingStart(null); // clear pending when exiting
+        return !prev;
+      });
+    }, []);
+
+    const handleRemoveObject = useCallback((id: string) => {
+      setPlacedObjects((prev) => prev.filter((o) => o.id !== id));
+      setSelectedId((prev) => (prev === id ? null : prev));
+    }, []);
+
     // Delete key removes selected object
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
         if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
-          setPlacedObjects((prev) => prev.filter((o) => o.id !== selectedId));
-          setSelectedId(null);
+          handleRemoveObject(selectedId);
         }
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [selectedId]);
+    }, [selectedId, handleRemoveObject]);
 
     return (
-      <div style={{ width: '100%', height: '100%', minHeight: '400px' }}>
+      <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: '400px' }}>
         <Canvas
           shadows
           camera={{ position: [5, 8, 5], fov: 50, near: 0.1, far: 500 }}
@@ -306,8 +742,89 @@ export const Editor = React.memo(
             placedObjects={placedObjects}
             selectedId={selectedId}
             onSelect={setSelectedId}
+            measureMode={measureMode}
+            pendingStart={pendingStart}
+            measurements={measurements}
+            onMeasureClick={handleMeasureClick}
+            onDeleteMeasurement={handleDeleteMeasurement}
           />
         </Canvas>
+        {/* ─── Measurement Toolbar Overlay ─────────────────────────────── */}
+        <div style={{
+          position: 'absolute',
+          top: 12,
+          left: 12,
+          display: 'flex',
+          gap: '6px',
+          zIndex: 10,
+        }}>
+          <button
+            onClick={toggleMeasureMode}
+            title={measureMode ? 'Exit measure mode' : 'Measure distance'}
+            style={{
+              width: 36,
+              height: 36,
+              border: measureMode ? '2px solid #ff4444' : '1px solid rgba(255,255,255,0.3)',
+              borderRadius: 6,
+              background: measureMode ? 'rgba(200, 30, 30, 0.85)' : 'rgba(0,0,0,0.6)',
+              color: 'white',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 18,
+              padding: 0,
+            }}
+          >
+            {/* Ruler icon */}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z" />
+              <path d="m14.5 12.5 2-2" />
+              <path d="m11.5 9.5 2-2" />
+              <path d="m8.5 6.5 2-2" />
+              <path d="m17.5 15.5 2-2" />
+            </svg>
+          </button>
+          {measurements.length > 0 && (
+            <button
+              onClick={handleClearMeasurements}
+              title="Clear all measurements"
+              style={{
+                height: 36,
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: 6,
+                background: 'rgba(0,0,0,0.6)',
+                color: 'white',
+                cursor: 'pointer',
+                padding: '0 10px',
+                fontSize: 12,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Clear All
+            </button>
+          )}
+          {measureMode && (
+            <div style={{
+              height: 36,
+              display: 'flex',
+              alignItems: 'center',
+              padding: '0 10px',
+              background: 'rgba(200, 30, 30, 0.75)',
+              borderRadius: 6,
+              color: 'white',
+              fontSize: 12,
+              whiteSpace: 'nowrap',
+            }}>
+              {pendingStart ? 'Click end point' : 'Click start point'}
+            </div>
+          )}
+        </div>
+        <BudgetBarOverlay
+          placedObjects={placedObjects}
+          budget={budget}
+          onRemove={handleRemoveObject}
+        />
       </div>
     );
   }),

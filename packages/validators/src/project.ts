@@ -5,6 +5,8 @@ export const createProjectSchema = z.object({
   description: z.string().optional(),
 
   address: z.string().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
   budget: z.number().positive().optional(),
   currency: z.string().default("USD"),
 });
