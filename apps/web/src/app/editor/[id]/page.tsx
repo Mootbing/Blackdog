@@ -230,8 +230,24 @@ export default function EditorPage({ params }: EditorPageProps) {
 
       {/* Editor Content */}
       <div className="flex flex-1 overflow-hidden">
-        {/* 3D Editor Canvas */}
-        <div className="flex-1">
+        {/* 3D Editor Canvas — accepts drag-and-drop from catalog */}
+        <div
+          className="flex-1"
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            try {
+              const data = e.dataTransfer.getData("application/json");
+              if (data) {
+                const product = JSON.parse(data);
+                handlePlaceProduct(product);
+              }
+            } catch {}
+          }}
+        >
           <Editor
             ref={editorRef}
             projectId={projectId}
