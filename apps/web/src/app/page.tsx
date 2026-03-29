@@ -205,7 +205,6 @@ export default function LandingPage() {
               <Link href="/cart" className="text-sm text-gray-500 dark:text-gray-400 transition-colors hover:text-gray-900 dark:hover:text-white">
                 Cart
               </Link>
-              <Link href="/orders" className="text-sm text-gray-500 dark:text-gray-400 transition-colors hover:text-gray-900 dark:hover:text-white">
                 Orders
               </Link>
             </div>
