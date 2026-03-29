@@ -82,15 +82,63 @@ const FURNITURE_CATALOG: AmazonProduct[] = [
   { id: "B0BNL3TLRY", asin: "B0BNL3TLRY", name: "SONGMICS Storage Ottoman Bench - Dark Grey", price: 64.99, thumbnail: "https://m.media-amazon.com/images/I/71U75Jcj2mL._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0BNL3TLRY", modelUrl: null, dimensions: { width: 0.76, height: 0.43, depth: 0.38 }, rating: 4.5, vendor: "amazon" },
 ];
 
+// Convert scraped Amazon products to our AmazonProduct format
+function scrapedToProduct(s: import("../lib/amazonScraper").AmazonScrapedProduct): AmazonProduct {
+  return {
+    id: s.asin,
+    asin: s.asin,
+    name: s.name,
+    price: s.price,
+    thumbnail: s.thumbnail,
+    category: "furniture",
+    url: s.url,
+    modelUrl: null,
+    dimensions: null, // Dimensions not available from search results
+    rating: s.rating ?? 0,
+    vendor: "amazon",
+  };
+}
+
 export const searchRouter = router({
   products: publicProcedure
     .input(searchProductsSchema)
     .query(async ({ input }) => {
       const { query, category, page, perPage } = input;
 
+      // If user typed a search query, try live Amazon scraping first
+      let results: AmazonProduct[] = [];
+
+      // Try live product search if user typed a meaningful query
+      if (query && query.length >= 2) {
+        try {
+          const { scrapeAmazonSearch } = await import("../lib/amazonScraper");
+          const searchTerm = category ? `${category} ${query}` : `furniture ${query}`;
+          const scraped = await scrapeAmazonSearch(searchTerm, page);
+
+          if (scraped.length > 0) {
+            results = scraped.map(scrapedToProduct).filter((p) => p.price > 0);
+            if (input.minPrice !== undefined) results = results.filter((p) => p.price >= input.minPrice!);
+            if (input.maxPrice !== undefined) results = results.filter((p) => p.price <= input.maxPrice!);
+            if (input.sortBy === "price_asc") results.sort((a, b) => a.price - b.price);
+            else if (input.sortBy === "price_desc") results.sort((a, b) => b.price - a.price);
+
+            if (results.length > 0) {
+              return {
+                products: results.slice(0, perPage),
+                total: results.length,
+                page,
+                source: "amazon-live" as const,
+              };
+            }
+          }
+        } catch (err) {
+          // Silent fallback to catalog
+        }
+      }
+
+      // Fallback: use hardcoded catalog
       let filtered = [...FURNITURE_CATALOG];
 
-      // Text search
       if (query && query.length > 0) {
         const q = query.toLowerCase();
         filtered = filtered.filter(
@@ -100,13 +148,11 @@ export const searchRouter = router({
         );
       }
 
-      // Category filter
       if (category) {
         const cat = category.toLowerCase();
         filtered = filtered.filter((p) => p.category === cat);
       }
 
-      // Price filters
       if (input.minPrice !== undefined) {
         filtered = filtered.filter((p) => p.price >= input.minPrice!);
       }
@@ -114,7 +160,6 @@ export const searchRouter = router({
         filtered = filtered.filter((p) => p.price <= input.maxPrice!);
       }
 
-      // Dimension filters (in meters)
       if (input.minWidth !== undefined) {
         filtered = filtered.filter(
           (p) => p.dimensions && p.dimensions.width >= input.minWidth! / 100,
@@ -126,7 +171,6 @@ export const searchRouter = router({
         );
       }
 
-      // Sort
       switch (input.sortBy) {
         case "price_asc":
           filtered.sort((a, b) => a.price - b.price);
@@ -136,7 +180,6 @@ export const searchRouter = router({
           break;
         case "relevance":
         default:
-          // Keep the order that text-matching gives us (best matches first)
           break;
       }
 
@@ -147,6 +190,7 @@ export const searchRouter = router({
         products: paged,
         total: filtered.length,
         page,
+        source: "catalog" as const,
       };
     }),
 
