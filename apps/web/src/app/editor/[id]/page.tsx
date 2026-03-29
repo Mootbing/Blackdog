@@ -50,19 +50,17 @@ export default function EditorPage({ params }: EditorPageProps) {
 
   const handlePlaceProduct = useCallback((product: any) => {
     const dims = product.dimensions ?? { width: 1, height: 1, depth: 1 };
-    const x = (Math.random() - 0.5) * 6;
-    const z = (Math.random() - 0.5) * 6;
 
-    // Use IKEA images directly, proxy Amazon images
     let thumb = product.thumbnail ?? undefined;
     if (thumb && thumb.includes('amazon.com')) {
       thumb = `/api/img?url=${encodeURIComponent(thumb)}`;
     }
 
-    editorRef.current?.placeProduct({
+    // Start interactive placement — ghost follows mouse, click to place
+    editorRef.current?.startPlacing({
       id: `placed-${product.id}-${Date.now()}`,
       name: product.name,
-      position: [x, 0, z],
+      position: [0, 0, 0],
       dimensions: dims,
       color: randomPastel(),
       modelUrl: product.modelUrl ?? null,
@@ -230,24 +228,8 @@ export default function EditorPage({ params }: EditorPageProps) {
 
       {/* Editor Content */}
       <div className="flex flex-1 overflow-hidden">
-        {/* 3D Editor Canvas — accepts drag-and-drop from catalog */}
-        <div
-          className="flex-1"
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "copy";
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            try {
-              const data = e.dataTransfer.getData("application/json");
-              if (data) {
-                const product = JSON.parse(data);
-                handlePlaceProduct(product);
-              }
-            } catch {}
-          }}
-        >
+        {/* 3D Editor Canvas */}
+        <div className="flex-1">
           <Editor
             ref={editorRef}
             projectId={projectId}

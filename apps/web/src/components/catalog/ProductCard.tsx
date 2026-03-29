@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { Badge } from "@blackdog/ui";
 import { useCartStore } from "@/lib/cartStore";
 
@@ -25,7 +25,6 @@ interface ProductCardProps {
 export function ProductCard({ product, onPlace }: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem);
   const [added, setAdded] = useState(false);
-  const [dragging, setDragging] = useState(false);
 
   const handleAddToCart = () => {
     addItem({
@@ -39,35 +38,6 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
     setTimeout(() => setAdded(false), 1500);
   };
 
-  const handleDragStart = useCallback(
-    (e: React.DragEvent) => {
-      setDragging(true);
-      // Store product data in the drag event
-      e.dataTransfer.setData("application/json", JSON.stringify(product));
-      e.dataTransfer.effectAllowed = "copy";
-
-      // Create a small drag preview
-      const img = new Image();
-      if (product.thumbnail) {
-        img.src = product.thumbnail.includes("amazon.com")
-          ? `/api/img?url=${encodeURIComponent(product.thumbnail)}`
-          : product.thumbnail;
-      }
-      img.width = 60;
-      img.height = 60;
-      try {
-        e.dataTransfer.setDragImage(img, 30, 30);
-      } catch {
-        // setDragImage may fail if image not loaded yet
-      }
-    },
-    [product],
-  );
-
-  const handleDragEnd = useCallback(() => {
-    setDragging(false);
-  }, []);
-
   const vendorLabel =
     product.vendor === "ikea"
       ? "IKEA"
@@ -77,26 +47,22 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
           ? "Target"
           : "View";
 
+  const imgSrc = product.thumbnail
+    ? product.thumbnail.includes("amazon.com")
+      ? `/api/img?url=${encodeURIComponent(product.thumbnail)}`
+      : product.thumbnail
+    : "";
+
   return (
     <div
-      draggable
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      className={`group flex flex-col overflow-hidden rounded-lg border transition-shadow cursor-grab active:cursor-grabbing ${
-        dragging
-          ? "border-primary shadow-lg opacity-60 scale-95"
-          : "border-border dark:border-gray-700 hover:shadow-md"
-      } bg-white dark:bg-gray-900`}
+      onClick={() => onPlace?.(product)}
+      className="group flex flex-col overflow-hidden rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 transition-all hover:shadow-md hover:border-primary/50 cursor-pointer"
     >
       {/* Thumbnail */}
       <div className="relative aspect-square overflow-hidden bg-gray-50 dark:bg-gray-800/50">
-        {product.thumbnail ? (
+        {imgSrc ? (
           <img
-            src={
-              product.thumbnail.includes("amazon.com")
-                ? `/api/img?url=${encodeURIComponent(product.thumbnail)}`
-                : product.thumbnail
-            }
+            src={imgSrc}
             alt={product.name}
             className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105"
             loading="lazy"
@@ -104,45 +70,29 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
           />
         ) : (
           <div className="flex h-full items-center justify-center text-gray-300">
-            <svg
-              className="h-10 w-10"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth={1}
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"
-              />
+            <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
             </svg>
           </div>
         )}
 
         {product.modelUrl && (
-          <Badge
-            variant="success"
-            className="absolute right-1 top-1 text-[10px]"
-          >
+          <Badge variant="success" className="absolute right-1 top-1 text-[10px]">
             3D
           </Badge>
         )}
 
-        {/* Drag hint */}
-        <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+        {/* Click hint */}
+        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
           <span className="bg-black/70 text-white text-[10px] px-2 py-1 rounded-full font-medium">
-            Drag to place
+            Click to place
           </span>
         </div>
       </div>
 
       {/* Info */}
       <div className="flex flex-1 flex-col p-2">
-        <p
-          className="line-clamp-2 text-xs font-medium text-gray-900 dark:text-gray-100"
-          title={product.name}
-        >
+        <p className="line-clamp-2 text-xs font-medium text-gray-900 dark:text-gray-100" title={product.name}>
           {product.name}
         </p>
 
@@ -158,35 +108,27 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
 
         {product.rating ? (
           <div className="mt-0.5 flex items-center gap-1">
-            <span className="text-yellow-500">
-              {"★".repeat(Math.round(product.rating))}
-            </span>
+            <span className="text-yellow-500">{"★".repeat(Math.round(product.rating))}</span>
             <span className="text-[10px] text-gray-400">{product.rating}</span>
           </div>
         ) : null}
 
-        <div className="mt-2 flex gap-1">
+        <div className="mt-2 flex gap-1" onClick={(e) => e.stopPropagation()}>
           {product.url && (
             <a
               href={product.url}
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1 inline-flex items-center justify-center rounded-md border border-border dark:border-gray-700 px-2 py-1 text-[10px] font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
-              onClick={(e) => e.stopPropagation()}
-              draggable={false}
             >
               {vendorLabel}
             </a>
           )}
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              handleAddToCart();
-            }}
+            onClick={handleAddToCart}
             disabled={product.price <= 0}
             className="inline-flex items-center justify-center rounded-md border border-border dark:border-gray-700 px-1.5 text-gray-500 dark:text-gray-400 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed"
             title={added ? "Added!" : "Add to cart"}
-            draggable={false}
           >
             {added ? (
               <svg className="h-3.5 w-3.5 text-green-500" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">

@@ -43,6 +43,8 @@ export interface PlacedObject {
 
 export interface EditorHandle {
   placeProduct: (obj: PlacedObject) => void;
+  startPlacing: (obj: PlacedObject) => void;
+  cancelPlacing: () => void;
   getPlacedObjects: () => PlacedObject[];
   getRoomDimensions: () => { width: number; depth: number };
 }
@@ -592,6 +594,79 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   );
 }
 
+// ─── Ghost Placement (follows mouse on floor, click to place) ─────────────────
+
+function GhostPlacement({ ghost, onPlace, onCancel }: {
+  ghost: PlacedObject;
+  onPlace: (pos: [number, number, number]) => void;
+  onCancel: () => void;
+}) {
+  const meshRef = useRef<THREE.Mesh>(null);
+  const { camera, raycaster, pointer } = useThree();
+  const floorPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), []);
+  const intersectPoint = useMemo(() => new THREE.Vector3(), []);
+
+  // Follow mouse on every frame
+  React.useEffect(() => {
+    const canvas = document.querySelector('canvas');
+    if (!canvas) return;
+
+    const onMove = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+      if (raycaster.ray.intersectPlane(floorPlane, intersectPoint) && meshRef.current) {
+        meshRef.current.position.set(intersectPoint.x, ghost.dimensions.height / 2, intersectPoint.z);
+      }
+    };
+
+    const onClick = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+      if (raycaster.ray.intersectPlane(floorPlane, intersectPoint)) {
+        onPlace([intersectPoint.x, 0, intersectPoint.z]);
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+
+    canvas.addEventListener('mousemove', onMove);
+    canvas.addEventListener('click', onClick);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      canvas.removeEventListener('mousemove', onMove);
+      canvas.removeEventListener('click', onClick);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [camera, raycaster, floorPlane, intersectPoint, ghost, onPlace, onCancel]);
+
+  const { width, height, depth } = ghost.dimensions;
+
+  const texture = useMemo(() => {
+    if (!ghost.thumbnail) return null;
+    const tex = new THREE.TextureLoader().load(ghost.thumbnail);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, [ghost.thumbnail]);
+
+  return (
+    <mesh ref={meshRef} position={[0, height / 2, 0]}>
+      <boxGeometry args={[width, height, depth]} />
+      {texture ? (
+        <meshStandardMaterial map={texture} transparent opacity={0.7} />
+      ) : (
+        <meshStandardMaterial color={ghost.color} transparent opacity={0.5} />
+      )}
+      <Edges color="#4f46e5" lineWidth={2} />
+    </mesh>
+  );
+}
+
 // ─── Budget helpers ──────────────────────────────────────────────────────────
 
 function formatCurrency(amount: number): string {
@@ -960,15 +1035,28 @@ export const Editor = React.memo(
       if (sceneState && store.setScene) store.setScene(sceneState);
     }, []);
 
+    const [placingGhost, setPlacingGhost] = useState<PlacedObject | null>(null);
+
     const placeProduct = useCallback((obj: PlacedObject) => {
       setPlacedObjects((prev) => [...prev, obj]);
     }, []);
 
+    const startPlacing = useCallback((obj: PlacedObject) => {
+      setPlacingGhost(obj);
+      setSelectedId(null);
+    }, []);
+
+    const cancelPlacing = useCallback(() => {
+      setPlacingGhost(null);
+    }, []);
+
     useImperativeHandle(ref, () => ({
       placeProduct,
+      startPlacing,
+      cancelPlacing,
       getPlacedObjects: () => placedObjects,
       getRoomDimensions: () => ({ width: computedWidth, depth: computedDepth }),
-    }), [placeProduct, placedObjects, computedWidth, computedDepth]);
+    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth]);
 
     const handleMeasureClick = useCallback((point: [number, number, number]) => {
       if (!pendingStart) {
@@ -1057,6 +1145,16 @@ export const Editor = React.memo(
             transformMode={transformMode}
             onUpdateTransform={handleUpdateTransform}
           />
+          {placingGhost && (
+            <GhostPlacement
+              ghost={placingGhost}
+              onPlace={(pos) => {
+                placeProduct({ ...placingGhost, position: pos });
+                setPlacingGhost(null);
+              }}
+              onCancel={() => setPlacingGhost(null)}
+            />
+          )}
         </Canvas>
 
         {/* Transform mode toggle buttons */}
