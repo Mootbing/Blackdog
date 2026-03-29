@@ -31,7 +31,7 @@ Build a production-ready web platform ("Milkdog") that converts apartment floorp
 │   ├── types/                   # Shared TypeScript types
 │   ├── validators/              # Zod schemas
 │   ├── ui/                      # Shared React/Tailwind components
-│   └── editor-3d/               # React Three Fiber editor
+│   ├── editor-3d/               # React Three Fiber editor (includes ai/ chat panel)
 ├── scripts/
 │   ├── seed.ts                  # Seed 10 sample SKUs + 3 sample models
 │   ├── research-capture.ts      # RESEARCH_ONLY model capture script
@@ -106,6 +106,10 @@ Build a production-ready web platform ("Milkdog") that converts apartment floorp
 - `ShareEvent` (id, projectId, eventType: "view"|"item_click"|"add_to_cart"|"checkout", visitorFingerprint, productVariantId?, createdAt)
   - Tracks engagement on shared room links
 
+### AI Chat
+- `AIChatMessage` (id, projectId, userId, role: "user"|"assistant"|"system", content, toolCalls:Json?, toolResults:Json?, createdAt)
+  - `@@index([projectId, createdAt])` for efficient history loading
+
 ### Real-Time Collaboration
 - `CollabSession` (id, projectId, createdBy, status: "active"|"ended", maxEditors, createdAt, endedAt)
 - `CollabParticipant` (id, sessionId, userId?, displayName, role: "owner"|"editor"|"viewer", joinedAt, leftAt)
@@ -129,7 +133,7 @@ The scene JSON blob contains the full editor state including the new features:
 
 ---
 
-## 3. tRPC API (70+ procedures across 13 routers)
+## 3. tRPC API (70+ procedures across 14 routers)
 
 **File: `packages/api/src/routers/`**
 
@@ -148,8 +152,10 @@ The scene JSON blob contains the full editor state including the new features:
 | `collab` | createSession, joinSession, endSession, listParticipants, updateRole | protected |
 | `materials` | listWallPaints, listFloorMaterials, getTextureSetUrl | public |
 | `lighting` | getSunPosition (given lat/lng/date/time) | public |
+| `assistant` | chat (streaming), getHistory, clearHistory | protected |
 
 **Key patterns:**
+- 14 routers total (70+ procedures)
 - `publicProcedure` / `protectedProcedure` / `adminProcedure` middleware chain
 - Zod input validation on all procedures
 - Cursor-based pagination throughout
@@ -735,7 +741,114 @@ Multiple people can edit the same room simultaneously via a live share URL. Curs
   - `packages/api/src/routers/collab.ts` — createSession, joinSession, endSession, listParticipants, updateRole
   - `packages/types/src/collab.ts` — CollabSession, CollabParticipant, CollabRole, AwarenessState types
 
-### 4t. Undo/Redo Stack
+### 4t. AI Room Planner Chat
+
+A slide-out chat panel in the editor where users can talk to an AI assistant that understands their room, budget, style preferences, and physical constraints — and can search the catalog, recommend items, and drop them directly into the scene.
+
+- **UI:**
+  - Floating action button (sparkle/wand icon) in the bottom-right of the editor → opens a slide-out chat panel (~350px wide, docked to the right edge)
+  - Chat is a standard message thread: user messages on the right, assistant messages on the left with rich cards
+  - Input bar at the bottom with text field + send button + suggested prompts (pill chips above the input)
+  - Panel can be resized, collapsed to the FAB, or popped out into a floating window
+  - Chat persists across editor sessions (stored per-project)
+  - Suggested prompt chips rotate based on context: "Furnish this room for $3,000", "Find a sofa that fits", "Suggest a color scheme", "Fill the living room mid-century modern"
+
+- **What the AI knows (context injected into every request):**
+  - Current room dimensions (from scene graph — boundary polygon, ceiling height)
+  - All doorway dimensions on the path from entry to this room (for fit checking recommendations)
+  - Currently placed items (names, positions, dimensions, prices)
+  - Current budget and remaining budget (if set)
+  - Floor material and wall colors currently applied
+  - Empty floor area available (computed from room polygon minus placed item footprints)
+  - Window positions and orientations
+  - Room type labels (living room, bedroom, kitchen, etc.)
+  - Product catalog access via function calling (search by category, dimensions, price, style tags)
+
+- **AI capabilities (function calling / tool use):**
+  - **Search catalog:** query products by natural language → translated to Typesense filters (category, dimensions, price range, tags, vendor)
+  - **Place item:** add a specific product variant into the scene at a computed position — AI picks a sensible default location (against a wall for shelves, centered for tables, etc.) using room geometry + existing item positions
+  - **Remove item:** remove a placed item by name reference ("remove the floor lamp")
+  - **Swap item:** replace a placed item with an alternative (same position/rotation)
+  - **Change materials:** set wall color or floor material ("make the walls sage green", "switch to oak hardwood")
+  - **Set time of day:** adjust the lighting scrubber ("show me how it looks at sunset")
+  - **Budget check:** report remaining budget, suggest where to save money
+  - **Fit check:** check if a recommended item will fit through doorways before suggesting it
+  - **Style a room:** given a style keyword (e.g., "mid-century modern", "Scandinavian", "industrial"), search for items matching that aesthetic and propose a full set with layout
+  - **Fill room:** auto-furnish an empty room based on room type + budget + style — places essential items (bed in bedroom, sofa + coffee table in living room, etc.) with sensible spacing
+
+- **Interaction patterns:**
+  - **Conversational furniture shopping:** "I need a desk that's under 120cm wide and under $500" → AI searches, shows 3-5 results as cards in chat (thumbnail, name, price, dimensions) → user clicks "Place this" on a card → item appears in scene
+  - **Budget-aware suggestions:** "Furnish my living room for $2,500" → AI proposes a curated set: sofa ($800), coffee table ($200), TV stand ($300), rug ($150), floor lamp ($100), bookshelf ($250) = $1,800 with $700 remaining → user approves all or cherry-picks → items placed with layout
+  - **Constraint solving:** "I want a sectional sofa but my front door is only 70cm wide" → AI filters results to sectionals that ship in pieces smaller than 70cm, or modular sofas with segments that fit
+  - **Style consultation:** "What color should I paint the accent wall?" → AI considers the floor material, placed furniture colors, and room lighting to suggest complementary colors → user picks one → wall painted
+  - **Iterative refinement:** "That sofa is too big, find something similar but smaller" → AI remembers context, adjusts dimension filters, shows new results
+  - **Room critique:** "What's missing from this room?" → AI analyzes placed items vs. typical room furnishing lists for the room type, suggests what's missing (e.g., "You have no lighting — consider a floor lamp or pendant light")
+
+- **Response format — rich cards:**
+  - Product recommendations render as interactive cards in the chat, not just text
+  - Each card: product thumbnail, name, price, dimensions (W×H×D), vendor, fit check status (green check or red warning), "Place" button, "More like this" link
+  - Multi-item proposals render as a grouped card with total price and "Place all" button
+  - Material suggestions render as color/texture swatches inline in the chat
+  - Actions taken (item placed, wall painted) render as confirmation cards with "Undo" button
+
+- **Backend architecture:**
+  - New tRPC router: `assistant` with procedures:
+    - `chat` — streaming procedure: accepts message + context blob, returns streamed AI response with tool call results
+    - `getHistory` — returns chat history for a project
+    - `clearHistory` — resets conversation for a project
+  - LLM provider: Claude API (Anthropic) with function calling / tool use
+    - System prompt includes room context (dimensions, items, budget, materials)
+    - Tools defined for: searchProducts, placeItem, removeItem, swapItem, setWallColor, setFloorMaterial, setTimeOfDay, checkFit, getAlternatives
+    - Streaming responses via SSE for real-time token display
+  - Tool execution: each AI tool call maps to an existing tRPC procedure or Zustand store action
+    - `searchProducts` → calls `product.list` with constructed filters
+    - `placeItem` → returns placement instruction to client, which dispatches to editor store (PlaceObjectCommand through undo system)
+    - `setWallColor` → returns paint instruction, client dispatches PaintWallCommand
+    - All scene mutations go through the existing undo/redo command system — user can Ctrl+Z any AI action
+  - Context assembly: before each request, client gathers scene context (room dims, placed items, budget) and sends as structured JSON alongside the user message
+  - Rate limiting: 60 messages per hour per user (configurable), token budget per conversation turn
+
+- **Chat history persistence:**
+  - Chat messages stored in a new DB table:
+    - `AIChatMessage` (id, projectId, role: "user"|"assistant"|"system", content: String, toolCalls: Json?, toolResults: Json?, createdAt)
+  - History loaded when chat panel opens, paginated (last 50 messages, load more on scroll)
+  - Each project has its own conversation thread — context is project-scoped
+  - Clear history button resets the conversation (new system prompt on next message)
+
+- **Integration with existing features:**
+  - **Budget mode:** AI always knows the budget and remaining balance; factors this into every recommendation; proactively warns "this would put you $200 over budget — want me to find a cheaper option?"
+  - **Fit check:** before recommending an item, AI runs fit check against doorway path; items that won't fit are flagged in the response card with the specific doorway bottleneck
+  - **Similar items:** when an item is out of stock, AI can proactively suggest alternatives in the chat ("The KALLAX shelf is out of stock — here are 3 similar options")
+  - **Multi-room:** AI is room-aware; "furnish the bedroom" targets only that room; "move the lamp to the kitchen" transfers items between rooms
+  - **Collab mode:** in collaborative sessions, AI chat is shared — all participants see the conversation and can interact with it; AI actions sync via Yjs like any other edit
+  - **Materials:** AI can suggest and apply wall colors and floor materials based on style preferences and existing furniture
+  - **Lighting:** AI can set the time-of-day scrubber to show how a recommendation looks in different lighting ("here's how that dark sofa looks in morning light")
+
+- **Suggested prompts (contextual):**
+  - Empty room: "Furnish this room", "What do I need for a [room type]?", "Design this room in [style]"
+  - Has items, has budget: "Am I on budget?", "Where can I save money?", "What's missing?"
+  - Item out of stock: "Find a replacement for [item name]"
+  - After placing items: "Does everything fit?", "How does it look at sunset?", "Suggest an accent wall color"
+
+- **Database additions:**
+  - `AIChatMessage` (id, projectId, userId, role, content, toolCalls:Json?, toolResults:Json?, createdAt)
+  - Index on `(projectId, createdAt)` for efficient history loading
+
+- **Key files:**
+  - `packages/editor-3d/src/ai/AIChatPanel.tsx` — slide-out chat UI with message thread, input bar, suggested prompts
+  - `packages/editor-3d/src/ai/AIChatFAB.tsx` — floating action button to toggle panel
+  - `packages/editor-3d/src/ai/MessageBubble.tsx` — renders text messages, product cards, material swatches, action confirmations
+  - `packages/editor-3d/src/ai/ProductCard.tsx` — interactive product recommendation card with "Place" button
+  - `packages/editor-3d/src/ai/ProposalCard.tsx` — multi-item grouped proposal with "Place all" and total price
+  - `packages/editor-3d/src/ai/useAIChat.ts` — hook managing chat state, streaming, message history, tool call dispatch
+  - `packages/editor-3d/src/ai/contextAssembler.ts` — gathers room dimensions, placed items, budget, materials into structured context JSON
+  - `packages/api/src/routers/assistant.ts` — tRPC router: chat (streaming), getHistory, clearHistory
+  - `packages/api/src/lib/ai/aiClient.ts` — Claude API client wrapper with tool definitions
+  - `packages/api/src/lib/ai/tools.ts` — tool schemas and execution handlers (searchProducts, placeItem, setWallColor, checkFit, etc.)
+  - `packages/api/src/lib/ai/systemPrompt.ts` — constructs system prompt from room context
+  - `packages/types/src/ai.ts` — AIChatMessage, AITool, AIToolCall, AIToolResult, RoomContext types
+
+### 4u. Undo/Redo Stack
 
 Proper Ctrl+Z / Ctrl+Y with a command pattern in the Zustand store. Essential for any editor UX.
 
@@ -896,7 +1009,7 @@ pnpm dev              # Starts web, api, worker concurrently via Turbo
 - **LiDAR scan import:** accept USDZ/OBJ/PLY from iPhone Pro scan apps, process scan to detect floor/walls/openings, extract room shell, RoomPlan structured data parser (gold path), fallback to manual wall tracing
 - **Milestone:** Upload FBX → pipeline produces Draco GLB + USDZ + thumbnail + metadata. Upload LiDAR scan → auto-extracts room geometry with walls, windows, doorways.
 
-### Phase 4: Catalog, Materials & Commerce (Weeks 7-8) -- PUBLIC BETA
+### Phase 4: Catalog, Materials, Commerce & AI Assistant (Weeks 7-8) -- PUBLIC BETA
 - Product/variant CRUD with admin UI
 - Typesense integration: collection schema, sync, search API
 - Search UI with faceted filters (category, dimensions, price, vendor)
@@ -909,7 +1022,8 @@ pnpm dev              # Starts web, api, worker concurrently via Turbo
 - Vendor mapping admin UI
 - Seed script with 10 sample SKUs + 3 normalized GLB models
 - **Budget mode:** budget field on project, running total bottom bar, progress bar (green/yellow/red), cost breakdown panel with category subtotals, budget suggestions for cheaper alternatives
-- **Milestone (BETA):** User searches catalog, places furniture, paints walls, changes floors, scrubs through daylight, tracks budget — all with undo/redo
+- **AI Room Planner Chat:** slide-out chat panel with Claude API backend, context-aware recommendations (room dimensions, budget, placed items, doorway constraints), function calling tools (searchProducts, placeItem, swapItem, setWallColor, setFloorMaterial, checkFit), rich product cards with "Place" button, multi-item proposals with "Place all", streaming responses, chat history persistence per project, contextual suggested prompts, all AI actions routed through undo/redo command system
+- **Milestone (BETA):** User searches catalog, places furniture, paints walls, changes floors, scrubs through daylight, tracks budget, asks AI to furnish a room within budget — all with undo/redo
 
 ### Phase 5: AR, Checkout, Sharing, Collab & Smart Checks (Weeks 9-10)
 - model-viewer integration for AR preview
@@ -974,13 +1088,14 @@ Since this is a single coding session producing a runnable deliverable, build in
 11. **Commerce adapters** — Amazon + IKEA + affiliate link layer + delivery estimate fetching
 12. **AR components** — model-viewer integration, USDZ handling
 13. **Search UI** — Typesense-powered catalog search with facets
-14. **Sharing system** — share link generation, read-only viewer, OG tags, analytics tracking
-15. **Real-time collab** — Hocuspocus server (`apps/collab/`), Yjs doc structure, CollabProvider, cursor presence, selection locks, permission roles, session management, per-user undo
-16. **Similar items + out-of-stock** — similarity matching, swap UI, stock checker integration
-17. **Delivery timeline** — delivery aggregation UI in cart + checkout
-18. **Tests** — Playwright E2E (including new features), unit tests (fit check, sun calc, room detection, undo/redo, measurements, collab sync), load tests
-19. **Infra** — Terraform (+ Hocuspocus service), GitHub Actions, Vercel config
-20. **Docs** — README, ARCHITECTURE, API, LEGAL, ONBOARDING, ROADMAP
+14. **AI Room Planner Chat** — assistant tRPC router (streaming chat, history, clearHistory), Claude API client with tool definitions (searchProducts, placeItem, swapItem, setWallColor, setFloorMaterial, checkFit), context assembler (room dims, placed items, budget, materials, doorways), chat panel UI (slide-out panel, FAB toggle, message thread, product cards, proposal cards, suggested prompts), chat history DB table (AIChatMessage), streaming SSE responses, all AI scene mutations routed through undo/redo commands
+15. **Sharing system** — share link generation, read-only viewer, OG tags, analytics tracking
+16. **Real-time collab** — Hocuspocus server (`apps/collab/`), Yjs doc structure, CollabProvider, cursor presence, selection locks, permission roles, session management, per-user undo
+17. **Similar items + out-of-stock** — similarity matching, swap UI, stock checker integration
+18. **Delivery timeline** — delivery aggregation UI in cart + checkout
+19. **Tests** — Playwright E2E (including new features), unit tests (fit check, sun calc, room detection, undo/redo, measurements, collab sync, AI chat), load tests
+20. **Infra** — Terraform (+ Hocuspocus service), GitHub Actions, Vercel config
+21. **Docs** — README, ARCHITECTURE, API, LEGAL, ONBOARDING, ROADMAP
 
 ---
 
@@ -1091,6 +1206,23 @@ pnpm install && pnpm dev
 # Click "Swap" → verify item replaced at same position
 ```
 
+### AI Room Planner Test
+```bash
+# Open editor, click AI FAB → chat panel slides out
+# Type "Furnish this living room for $2,000 in mid-century modern style"
+# Verify: AI responds with streaming text + product recommendation cards
+# Verify: each card shows thumbnail, price, dimensions, fit check status
+# Click "Place all" on a multi-item proposal → items appear in scene
+# Verify: all placed items went through undo system (Ctrl+Z removes last placed batch)
+# Type "That sofa is too big, find something smaller"
+# Verify: AI remembers context, adjusts search, shows narrower results
+# Type "Paint the accent wall sage green"
+# Verify: wall color changes, confirmation card in chat with "Undo" button
+# Verify: chat history persists after closing and reopening the panel
+# Set budget to $1,500, then ask "Am I on budget?"
+# Verify: AI reports current total vs budget and suggests savings if over
+```
+
 ### AR Test
 - Open product page on iPhone Safari → tap AR → Quick Look opens with USDZ
 - Open product page on Chrome Android → tap AR → WebXR session starts
@@ -1122,3 +1254,6 @@ pnpm install && pnpm dev
 | WebSocket collab scaling | Hocuspocus + Redis pub/sub for multi-instance; cap at 20 editors per session |
 | CRDT merge conflicts on rapid concurrent edits | Selection lock prevents same-object contention; Yjs handles structural merges |
 | Collab session memory usage | Periodic Yjs doc compaction; release memory 60s after all clients disconnect |
+| AI assistant LLM cost per chat turn | Rate limit 60 msgs/hr/user; cache common queries; token budget per turn; use Haiku for simple searches, Sonnet/Opus for complex planning |
+| AI placing items in bad positions | AI placement uses room geometry + existing item positions for defaults; user can always undo (Ctrl+Z) or manually adjust; collision detection prevents overlaps |
+| AI hallucinating products not in catalog | All recommendations come from Typesense tool calls against actual catalog data; AI cannot invent products |
