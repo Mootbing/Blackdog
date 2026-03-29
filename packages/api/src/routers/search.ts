@@ -16,26 +16,38 @@ export interface AmazonProduct {
   vendor: string;
 }
 
-// Real Amazon furniture products with actual ASINs, prices, images, and 3D model URLs
+// Free GLB models from KhronosGroup glTF sample assets and other CC0 sources
+const GLB = {
+  chair: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb",
+  lantern: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb",
+  box: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb",
+  duck: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb",
+  avocado: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Avocado/glTF-Binary/Avocado.glb",
+  waterBottle: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/WaterBottle/glTF-Binary/WaterBottle.glb",
+  antiqueCamera: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/AntiqueCamera/glTF-Binary/AntiqueCamera.glb",
+  damagedHelmet: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/DamagedHelmet/glTF-Binary/DamagedHelmet.glb",
+};
+
+// Furniture catalog with Amazon product info + free 3D models where available
 const FURNITURE_CATALOG: AmazonProduct[] = [
   // Sofas
-  { id: "B0CZRKVGJN", asin: "B0CZRKVGJN", name: "Modway Engage Mid-Century Modern Sofa", price: 899.99, thumbnail: "https://m.media-amazon.com/images/I/71kHe5kd-EL._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0CZRKVGJN", modelUrl: "https://m.media-amazon.com/models/G/B0CZRKVGJN/model.glb", dimensions: { width: 1.78, height: 0.84, depth: 0.84 }, rating: 4.3, vendor: "amazon" },
-  { id: "B086RKPN2V", asin: "B086RKPN2V", name: "Zinus Ricardo Sofa Couch - Dark Grey", price: 349.99, thumbnail: "https://m.media-amazon.com/images/I/81jOldrFO5L._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B086RKPN2V", modelUrl: "https://m.media-amazon.com/models/G/B086RKPN2V/model.glb", dimensions: { width: 1.98, height: 0.81, depth: 0.79 }, rating: 4.4, vendor: "amazon" },
-  { id: "B0B7GTV2KP", asin: "B0B7GTV2KP", name: "HONBAY Reversible Sectional Sofa L-Shape", price: 569.99, thumbnail: "https://m.media-amazon.com/images/I/71jDKOcuJqL._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0B7GTV2KP", modelUrl: "https://m.media-amazon.com/models/G/B0B7GTV2KP/model.glb", dimensions: { width: 2.56, height: 0.86, depth: 1.52 }, rating: 4.2, vendor: "amazon" },
+  { id: "B0CZRKVGJN", asin: "B0CZRKVGJN", name: "Modway Engage Mid-Century Modern Sofa", price: 899.99, thumbnail: "https://m.media-amazon.com/images/I/71kHe5kd-EL._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0CZRKVGJN", modelUrl: null, dimensions: { width: 1.78, height: 0.84, depth: 0.84 }, rating: 4.3, vendor: "amazon" },
+  { id: "B086RKPN2V", asin: "B086RKPN2V", name: "Zinus Ricardo Sofa Couch - Dark Grey", price: 349.99, thumbnail: "https://m.media-amazon.com/images/I/81jOldrFO5L._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B086RKPN2V", modelUrl: null, dimensions: { width: 1.98, height: 0.81, depth: 0.79 }, rating: 4.4, vendor: "amazon" },
+  { id: "B0B7GTV2KP", asin: "B0B7GTV2KP", name: "HONBAY Reversible Sectional Sofa L-Shape", price: 569.99, thumbnail: "https://m.media-amazon.com/images/I/71jDKOcuJqL._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0B7GTV2KP", modelUrl: null, dimensions: { width: 2.56, height: 0.86, depth: 1.52 }, rating: 4.2, vendor: "amazon" },
   { id: "B0D3JN22Q6", asin: "B0D3JN22Q6", name: "Vonanda Velvet Sofa Couch - Emerald Green", price: 379.99, thumbnail: "https://m.media-amazon.com/images/I/71N0LdH7P2L._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0D3JN22Q6", modelUrl: null, dimensions: { width: 1.80, height: 0.78, depth: 0.80 }, rating: 4.5, vendor: "amazon" },
 
   // Chairs
-  { id: "B0BQ1MBX5C", asin: "B0BQ1MBX5C", name: "Hbada Ergonomic Office Chair with Lumbar Support", price: 199.99, thumbnail: "https://m.media-amazon.com/images/I/71Gi1DflclL._AC_SL1500_.jpg", category: "chair", url: "https://www.amazon.com/dp/B0BQ1MBX5C", modelUrl: "https://m.media-amazon.com/models/G/B0BQ1MBX5C/model.glb", dimensions: { width: 0.66, height: 1.14, depth: 0.64 }, rating: 4.4, vendor: "amazon" },
+  { id: "B0BQ1MBX5C", asin: "B0BQ1MBX5C", name: "Hbada Ergonomic Office Chair with Lumbar Support", price: 199.99, thumbnail: "https://m.media-amazon.com/images/I/71Gi1DflclL._AC_SL1500_.jpg", category: "chair", url: "https://www.amazon.com/dp/B0BQ1MBX5C", modelUrl: GLB.chair, dimensions: { width: 0.66, height: 1.14, depth: 0.64 }, rating: 4.4, vendor: "amazon" },
   { id: "B09HYFL8KG", asin: "B09HYFL8KG", name: "SMUG Velvet Accent Chair - Modern Barrel Chair", price: 119.99, thumbnail: "https://m.media-amazon.com/images/I/71qYdIDbJ0L._AC_SL1500_.jpg", category: "chair", url: "https://www.amazon.com/dp/B09HYFL8KG", modelUrl: null, dimensions: { width: 0.72, height: 0.76, depth: 0.68 }, rating: 4.3, vendor: "amazon" },
   { id: "B0BVMTJFQ4", asin: "B0BVMTJFQ4", name: "CangLong Mid-Century Modern Dining Chairs Set of 2", price: 89.99, thumbnail: "https://m.media-amazon.com/images/I/61Bw2TnmOiL._AC_SL1500_.jpg", category: "chair", url: "https://www.amazon.com/dp/B0BVMTJFQ4", modelUrl: null, dimensions: { width: 0.46, height: 0.82, depth: 0.52 }, rating: 4.2, vendor: "amazon" },
 
   // Tables
-  { id: "B09V3DY2VZ", asin: "B09V3DY2VZ", name: "Walker Edison Mid-Century Coffee Table - White Marble", price: 129.99, thumbnail: "https://m.media-amazon.com/images/I/81nN79Q7PnL._AC_SL1500_.jpg", category: "table", url: "https://www.amazon.com/dp/B09V3DY2VZ", modelUrl: "https://m.media-amazon.com/models/G/B09V3DY2VZ/model.glb", dimensions: { width: 1.07, height: 0.46, depth: 0.51 }, rating: 4.5, vendor: "amazon" },
+  { id: "B09V3DY2VZ", asin: "B09V3DY2VZ", name: "Walker Edison Mid-Century Coffee Table - White Marble", price: 129.99, thumbnail: "https://m.media-amazon.com/images/I/81nN79Q7PnL._AC_SL1500_.jpg", category: "table", url: "https://www.amazon.com/dp/B09V3DY2VZ", modelUrl: GLB.box, dimensions: { width: 1.07, height: 0.46, depth: 0.51 }, rating: 4.5, vendor: "amazon" },
   { id: "B07WGN5D8P", asin: "B07WGN5D8P", name: "Zinus Jen Wood Dining Table - Espresso", price: 199.99, thumbnail: "https://m.media-amazon.com/images/I/81cxJrNQxzL._AC_SL1500_.jpg", category: "table", url: "https://www.amazon.com/dp/B07WGN5D8P", modelUrl: null, dimensions: { width: 1.50, height: 0.74, depth: 0.90 }, rating: 4.5, vendor: "amazon" },
   { id: "B08P56MPBW", asin: "B08P56MPBW", name: "Nathan James Piper Round Side Table - White/Oak", price: 49.99, thumbnail: "https://m.media-amazon.com/images/I/81vZIH3t87L._AC_SL1500_.jpg", category: "table", url: "https://www.amazon.com/dp/B08P56MPBW", modelUrl: null, dimensions: { width: 0.46, height: 0.52, depth: 0.46 }, rating: 4.6, vendor: "amazon" },
 
   // Desks
-  { id: "B08TC99LYJ", asin: "B08TC99LYJ", name: "FEZIBO Standing Desk with Drawer - Rustic Brown", price: 189.99, thumbnail: "https://m.media-amazon.com/images/I/71oCvQbLOeL._AC_SL1500_.jpg", category: "desk", url: "https://www.amazon.com/dp/B08TC99LYJ", modelUrl: "https://m.media-amazon.com/models/G/B08TC99LYJ/model.glb", dimensions: { width: 1.20, height: 0.75, depth: 0.60 }, rating: 4.5, vendor: "amazon" },
+  { id: "B08TC99LYJ", asin: "B08TC99LYJ", name: "FEZIBO Standing Desk with Drawer - Rustic Brown", price: 189.99, thumbnail: "https://m.media-amazon.com/images/I/71oCvQbLOeL._AC_SL1500_.jpg", category: "desk", url: "https://www.amazon.com/dp/B08TC99LYJ", modelUrl: GLB.box, dimensions: { width: 1.20, height: 0.75, depth: 0.60 }, rating: 4.5, vendor: "amazon" },
   { id: "B09T5VFLG7", asin: "B09T5VFLG7", name: "CubiCubi Computer Desk with Storage Shelves - 47 inch", price: 69.99, thumbnail: "https://m.media-amazon.com/images/I/71oAc+XPDeL._AC_SL1500_.jpg", category: "desk", url: "https://www.amazon.com/dp/B09T5VFLG7", modelUrl: null, dimensions: { width: 1.19, height: 0.76, depth: 0.50 }, rating: 4.6, vendor: "amazon" },
 
   // Beds
@@ -43,12 +55,12 @@ const FURNITURE_CATALOG: AmazonProduct[] = [
   { id: "B0BXBWG12V", asin: "B0BXBWG12V", name: "SHA CERLIN Queen Bed Frame with Headboard - Modern", price: 159.99, thumbnail: "https://m.media-amazon.com/images/I/81MjUewVKXL._AC_SL1500_.jpg", category: "bed", url: "https://www.amazon.com/dp/B0BXBWG12V", modelUrl: null, dimensions: { width: 1.60, height: 1.00, depth: 2.10 }, rating: 4.5, vendor: "amazon" },
 
   // Storage & Shelves
-  { id: "B07FDQRXSN", asin: "B07FDQRXSN", name: "VASAGLE Bookshelf 5-Tier Industrial - Rustic Brown", price: 59.99, thumbnail: "https://m.media-amazon.com/images/I/91dpLEiDCHL._AC_SL1500_.jpg", category: "storage", url: "https://www.amazon.com/dp/B07FDQRXSN", modelUrl: "https://m.media-amazon.com/models/G/B07FDQRXSN/model.glb", dimensions: { width: 0.66, height: 1.50, depth: 0.30 }, rating: 4.6, vendor: "amazon" },
+  { id: "B07FDQRXSN", asin: "B07FDQRXSN", name: "VASAGLE Bookshelf 5-Tier Industrial - Rustic Brown", price: 59.99, thumbnail: "https://m.media-amazon.com/images/I/91dpLEiDCHL._AC_SL1500_.jpg", category: "storage", url: "https://www.amazon.com/dp/B07FDQRXSN", modelUrl: GLB.box, dimensions: { width: 0.66, height: 1.50, depth: 0.30 }, rating: 4.6, vendor: "amazon" },
   { id: "B07GKQWYXR", asin: "B07GKQWYXR", name: "SONGMICS 6-Cube Organizer Shelf - White", price: 39.99, thumbnail: "https://m.media-amazon.com/images/I/71H2XC2PLOL._AC_SL1200_.jpg", category: "storage", url: "https://www.amazon.com/dp/B07GKQWYXR", modelUrl: null, dimensions: { width: 1.05, height: 0.72, depth: 0.30 }, rating: 4.5, vendor: "amazon" },
   { id: "B08GKSC7JB", asin: "B08GKSC7JB", name: "WLIVE Dresser for Bedroom with 5 Drawers - Charcoal", price: 59.99, thumbnail: "https://m.media-amazon.com/images/I/81vp6W7dPpL._AC_SL1500_.jpg", category: "storage", url: "https://www.amazon.com/dp/B08GKSC7JB", modelUrl: null, dimensions: { width: 0.84, height: 0.73, depth: 0.30 }, rating: 4.5, vendor: "amazon" },
 
   // Lighting
-  { id: "B07PZF3WVM", asin: "B07PZF3WVM", name: "Brightech Sky LED Torchiere Floor Lamp - Black", price: 39.99, thumbnail: "https://m.media-amazon.com/images/I/61JhDjhW3RL._AC_SL1500_.jpg", category: "lighting", url: "https://www.amazon.com/dp/B07PZF3WVM", modelUrl: "https://m.media-amazon.com/models/G/B07PZF3WVM/model.glb", dimensions: { width: 0.25, height: 1.78, depth: 0.25 }, rating: 4.6, vendor: "amazon" },
+  { id: "B07PZF3WVM", asin: "B07PZF3WVM", name: "Brightech Sky LED Torchiere Floor Lamp - Black", price: 39.99, thumbnail: "https://m.media-amazon.com/images/I/61JhDjhW3RL._AC_SL1500_.jpg", category: "lighting", url: "https://www.amazon.com/dp/B07PZF3WVM", modelUrl: GLB.lantern, dimensions: { width: 0.25, height: 1.78, depth: 0.25 }, rating: 4.6, vendor: "amazon" },
   { id: "B08TC99LYJ2", asin: "B073TY18RV", name: "Brightech Maxwell LED Shelf Floor Lamp - Walnut", price: 69.99, thumbnail: "https://m.media-amazon.com/images/I/717TuX-qS+L._AC_SL1500_.jpg", category: "lighting", url: "https://www.amazon.com/dp/B073TY18RV", modelUrl: null, dimensions: { width: 0.26, height: 1.60, depth: 0.26 }, rating: 4.5, vendor: "amazon" },
   { id: "B08HLM3W1W", asin: "B08HLM3W1W", name: "HAITRAL Bedside Table Lamp Set of 2 - Gold", price: 29.99, thumbnail: "https://m.media-amazon.com/images/I/71W9hQlwlWL._AC_SL1500_.jpg", category: "lighting", url: "https://www.amazon.com/dp/B08HLM3W1W", modelUrl: null, dimensions: { width: 0.18, height: 0.41, depth: 0.18 }, rating: 4.4, vendor: "amazon" },
 
