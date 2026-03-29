@@ -74,7 +74,7 @@ export default function EditorPage({ params }: EditorPageProps) {
   if (status === "unauthenticated") {
     return (
       <div className="flex h-[calc(100vh-4rem)] items-center justify-center">
-        <p className="text-gray-600">Please sign in to access the editor.</p>
+        <p className="text-gray-600 dark:text-gray-400">Please sign in to access the editor.</p>
       </div>
     );
   }
@@ -82,7 +82,7 @@ export default function EditorPage({ params }: EditorPageProps) {
   if (!project) {
     return (
       <div className="flex h-[calc(100vh-4rem)] items-center justify-center">
-        <p className="text-gray-600">Project not found.</p>
+        <p className="text-gray-600 dark:text-gray-400">Project not found.</p>
       </div>
     );
   }
@@ -105,17 +105,17 @@ export default function EditorPage({ params }: EditorPageProps) {
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col">
       {/* Toolbar */}
-      <div className="flex items-center justify-between border-b border-border bg-white px-4 py-2">
+      <div className="flex items-center justify-between border-b border-border dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-2">
         <div className="flex items-center gap-2">
           <button
             onClick={() => router.push("/projects")}
-            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 dark:bg-gray-800 hover:text-gray-700 dark:text-gray-300"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
             </svg>
           </button>
-          <h2 className="text-sm font-semibold text-gray-900">{project.name}</h2>
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{project.name}</h2>
         </div>
 
         <div className="flex items-center gap-1">
@@ -169,7 +169,7 @@ export default function EditorPage({ params }: EditorPageProps) {
           {/* Time of Day */}
           <div className="flex items-center gap-2 px-2">
             <Tooltip content="Time of Day">
-              <svg className="h-4 w-4 text-gray-500" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+              <svg className="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
               </svg>
             </Tooltip>
@@ -182,7 +182,7 @@ export default function EditorPage({ params }: EditorPageProps) {
               onChange={(e) => setTimeOfDay(parseFloat(e.target.value))}
               className="h-1 w-24 cursor-pointer accent-primary"
             />
-            <span className="text-xs text-gray-500 tabular-nums">
+            <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">
               {Math.floor(timeOfDay)}:{timeOfDay % 1 === 0 ? "00" : "30"}
             </span>
           </div>
@@ -238,7 +238,7 @@ export default function EditorPage({ params }: EditorPageProps) {
 
         {/* Right Sidebar - Catalog */}
         {catalogOpen && (
-          <div className="w-80 border-l border-border bg-white">
+          <div className="w-80 border-l border-border dark:border-gray-700 bg-white dark:bg-gray-900">
             <SearchPanel onPlaceProduct={handlePlaceProduct} />
           </div>
         )}

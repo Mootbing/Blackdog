@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef } from 'react';
 import * as THREE from 'three';
-import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Grid, Edges, useGLTF, Html } from '@react-three/drei';
+import { Canvas, useThree } from '@react-three/fiber';
+import { OrbitControls, Grid, Edges, useGLTF, Html, TransformControls } from '@react-three/drei';
 import type { SceneState } from '@blackdog/types';
 import { useEditorStore } from './store/editorStore';
 
@@ -61,16 +61,13 @@ function GlbModel({ url, dimensions, onClick, selected }: {
   const { scene } = useGLTF(url);
   const groupRef = useRef<THREE.Group>(null);
 
-  // Clone the scene so each instance is independent
   const clonedScene = React.useMemo(() => scene.clone(true), [scene]);
 
-  // Auto-scale the model to fit the expected dimensions
   React.useEffect(() => {
     if (!groupRef.current) return;
     const box = new THREE.Box3().setFromObject(clonedScene);
     const size = box.getSize(new THREE.Vector3());
 
-    // Scale to fit the target dimensions
     const scaleX = size.x > 0 ? dimensions.width / size.x : 1;
     const scaleY = size.y > 0 ? dimensions.height / size.y : 1;
     const scaleZ = size.z > 0 ? dimensions.depth / size.z : 1;
@@ -78,12 +75,10 @@ function GlbModel({ url, dimensions, onClick, selected }: {
 
     clonedScene.scale.setScalar(scale);
 
-    // Recompute after scaling
     const newBox = new THREE.Box3().setFromObject(clonedScene);
     const newCenter = newBox.getCenter(new THREE.Vector3());
     const newMin = newBox.min;
 
-    // Center horizontally, sit on floor
     clonedScene.position.x -= newCenter.x;
     clonedScene.position.z -= newCenter.z;
     clonedScene.position.y -= newMin.y;
@@ -102,7 +97,6 @@ function GlbModel({ url, dimensions, onClick, selected }: {
   );
 }
 
-// Fallback colored box when no GLB model is available or loading fails
 function FallbackBox({ dimensions, color, onClick, selected }: {
   dimensions: { width: number; height: number; depth: number };
   color: string;
@@ -119,7 +113,6 @@ function FallbackBox({ dimensions, color, onClick, selected }: {
   );
 }
 
-// Loading indicator while GLB downloads
 function LoadingIndicator({ name }: { name: string }) {
   return (
     <Html center>
@@ -137,7 +130,6 @@ function LoadingIndicator({ name }: { name: string }) {
   );
 }
 
-// Error boundary for GLB loading failures
 class ModelErrorBoundary extends React.Component<
   { children: React.ReactNode; fallback: React.ReactNode },
   { hasError: boolean }
@@ -155,7 +147,6 @@ class ModelErrorBoundary extends React.Component<
   }
 }
 
-// Single placed furniture item — tries GLB first, falls back to box
 function PlacedItem({ obj, selected, onSelect, meshRefCallback }: {
   obj: PlacedObject;
   selected: boolean;
@@ -199,7 +190,6 @@ function PlacedItem({ obj, selected, onSelect, meshRefCallback }: {
       ) : (
         fallback
       )}
-      {/* Name label on hover */}
       {selected && (
         <Html position={[0, obj.dimensions.height + 0.2, 0]} center>
           <div style={{
@@ -221,9 +211,6 @@ function PlacedItem({ obj, selected, onSelect, meshRefCallback }: {
   );
 }
 
-// ─── Measurement Components ──────────────────────────────────────────────────
-
-// Renders a single measurement: dashed line + endpoint spheres + distance label
 function MeasurementDisplay({ measurement, onDelete }: {
   measurement: Measurement;
   onDelete: (id: string) => void;
@@ -254,23 +241,17 @@ function MeasurementDisplay({ measurement, onDelete }: {
   return (
     <group>
       <primitive object={lineObj} />
-      {/* Start endpoint */}
       <mesh position={start}>
         <sphereGeometry args={[0.06, 16, 16]} />
         <meshBasicMaterial color="#ff4444" />
       </mesh>
-      {/* End endpoint */}
       <mesh position={end}>
         <sphereGeometry args={[0.06, 16, 16]} />
         <meshBasicMaterial color="#ff4444" />
       </mesh>
-      {/* Distance label — click to delete */}
       <Html position={midpoint} center>
         <div
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(id);
-          }}
+          onClick={(e) => { e.stopPropagation(); onDelete(id); }}
           style={{
             background: 'rgba(200, 30, 30, 0.85)',
             color: 'white',
@@ -292,7 +273,6 @@ function MeasurementDisplay({ measurement, onDelete }: {
   );
 }
 
-// Renders a preview sphere at the pending start point
 function MeasurePendingPoint({ point }: { point: [number, number, number] }) {
   return (
     <mesh position={point}>
@@ -302,10 +282,11 @@ function MeasurePendingPoint({ point }: { point: [number, number, number] }) {
   );
 }
 
-// Invisible overlay that captures clicks for measurement mode
 function MeasureClickPlane({ onMeasureClick }: {
   onMeasureClick: (point: [number, number, number]) => void;
 }) {
+  const { raycaster, camera, scene } = useThree();
+
   const handleClick = useCallback((e: any) => {
     e.stopPropagation();
     const point = e.point;
@@ -313,11 +294,7 @@ function MeasureClickPlane({ onMeasureClick }: {
   }, [onMeasureClick]);
 
   return (
-    <mesh
-      rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, 0.001, 0]}
-      onClick={handleClick}
-    >
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} onClick={handleClick}>
       <planeGeometry args={[100, 100]} />
       <meshBasicMaterial visible={false} />
     </mesh>
@@ -346,11 +323,9 @@ function FloorplanRoom({ room }: { room: FloorplanRoomData }) {
     if (!room.boundaryPolygon || room.boundaryPolygon.length < 3) return null;
     const s = new THREE.Shape();
     const pts = room.boundaryPolygon;
-    const first = pts[0]!;
-    s.moveTo(first.x, first.z);
+    s.moveTo(pts[0]!.x, pts[0]!.z);
     for (let i = 1; i < pts.length; i++) {
-      const pt = pts[i]!;
-      s.lineTo(pt.x, pt.z);
+      s.lineTo(pts[i]!.x, pts[i]!.z);
     }
     s.closePath();
     return s;
@@ -358,8 +333,8 @@ function FloorplanRoom({ room }: { room: FloorplanRoomData }) {
 
   const centroid = useMemo(() => {
     if (!room.boundaryPolygon || room.boundaryPolygon.length === 0) return { x: 0, z: 0 };
-    const cx = room.boundaryPolygon.reduce((sum, p) => sum + p.x, 0) / room.boundaryPolygon.length;
-    const cz = room.boundaryPolygon.reduce((sum, p) => sum + p.z, 0) / room.boundaryPolygon.length;
+    const cx = room.boundaryPolygon.reduce((s, p) => s + p.x, 0) / room.boundaryPolygon.length;
+    const cz = room.boundaryPolygon.reduce((s, p) => s + p.z, 0) / room.boundaryPolygon.length;
     return { x: cx, z: cz };
   }, [room.boundaryPolygon]);
 
@@ -373,13 +348,8 @@ function FloorplanRoom({ room }: { room: FloorplanRoomData }) {
       </mesh>
       <Html position={[centroid.x, 0.05, centroid.z]} center>
         <div style={{
-          background: 'rgba(0,0,0,0.6)',
-          color: 'white',
-          padding: '2px 8px',
-          borderRadius: '4px',
-          fontSize: '11px',
-          whiteSpace: 'nowrap',
-          pointerEvents: 'none',
+          background: 'rgba(0,0,0,0.6)', color: 'white', padding: '2px 8px',
+          borderRadius: '4px', fontSize: '11px', whiteSpace: 'nowrap', pointerEvents: 'none',
         }}>
           {room.name}
         </div>
@@ -389,7 +359,7 @@ function FloorplanRoom({ room }: { room: FloorplanRoomData }) {
 }
 
 function FloorplanWall({ wall }: { wall: FloorplanWallData }) {
-  const wallGeom = useMemo(() => {
+  const { position, rotation, length } = useMemo(() => {
     const dx = wall.end.x - wall.start.x;
     const dz = wall.end.z - wall.start.z;
     const len = Math.sqrt(dx * dx + dz * dz);
@@ -403,11 +373,11 @@ function FloorplanWall({ wall }: { wall: FloorplanWallData }) {
     };
   }, [wall]);
 
-  if (wallGeom.length < 0.01) return null;
+  if (length < 0.01) return null;
 
   return (
-    <mesh position={wallGeom.position} rotation={wallGeom.rotation} castShadow receiveShadow>
-      <boxGeometry args={[wallGeom.length, wall.height, wall.thickness]} />
+    <mesh position={position} rotation={rotation} castShadow receiveShadow>
+      <boxGeometry args={[length, wall.height, wall.thickness]} />
       <meshStandardMaterial color="#e8e8e8" />
     </mesh>
   );
@@ -415,8 +385,7 @@ function FloorplanWall({ wall }: { wall: FloorplanWallData }) {
 
 function useFloorplanData(sceneState?: SceneState) {
   return useMemo(() => {
-    if (!sceneState) return { rooms: [] as FloorplanRoomData[], walls: [] as FloorplanWallData[], hasFloorplan: false };
-
+    if (!sceneState) return { rooms: [], walls: [], hasFloorplan: false };
     const state = sceneState as any;
     const rooms: FloorplanRoomData[] = [];
     const walls: FloorplanWallData[] = [];
@@ -451,8 +420,6 @@ function useFloorplanData(sceneState?: SceneState) {
     return { rooms, walls, hasFloorplan: rooms.length > 0 };
   }, [sceneState]);
 }
-
-// ─── Scene Content ───────────────────────────────────────────────────────────
 
 function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState }: {
   placedObjects: PlacedObject[];
@@ -519,22 +486,13 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
           {walls.map((wall) => (
             <FloorplanWall key={wall.id} wall={wall} />
           ))}
-          <mesh
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, -0.01, 0]}
-            receiveShadow
-            onClick={handleBackgroundClick}
-          >
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow onClick={handleBackgroundClick}>
             <planeGeometry args={[100, 100]} />
             <meshStandardMaterial color="#f5f5f0" transparent opacity={0} />
           </mesh>
         </>
       ) : (
-        <mesh
-          rotation={[-Math.PI / 2, 0, 0]}
-          receiveShadow
-          onClick={handleBackgroundClick}
-        >
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow onClick={handleBackgroundClick}>
           <planeGeometry args={[20, 20]} />
           <meshStandardMaterial color="#f5f5f0" />
         </mesh>
@@ -566,9 +524,9 @@ function formatCurrency(amount: number): string {
 }
 
 function budgetBarColor(percentage: number): string {
-  if (percentage >= 90) return '#ef4444'; // red
-  if (percentage >= 70) return '#eab308'; // yellow
-  return '#22c55e'; // green
+  if (percentage >= 90) return '#ef4444';
+  if (percentage >= 70) return '#eab308';
+  return '#22c55e';
 }
 
 // ─── Budget Bar Component ────────────────────────────────────────────────────
@@ -594,116 +552,25 @@ function BudgetBarOverlay({ placedObjects, budget, onRemove }: {
   );
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: 40,
-        pointerEvents: 'auto',
-      }}
-    >
-      {/* Cost Breakdown Panel */}
+    <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 40, pointerEvents: 'auto' }}>
       {expanded && (
-        <div
-          style={{
-            background: 'rgba(255, 255, 255, 0.97)',
-            borderTop: '1px solid #e5e7eb',
-            maxHeight: 280,
-            overflowY: 'auto',
-            backdropFilter: 'blur(8px)',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '8px 16px',
-              borderBottom: '1px solid #f0f0f0',
-            }}
-          >
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#333' }}>
-              Cost Breakdown
-            </span>
-            <button
-              onClick={() => setExpanded(false)}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: 16,
-                color: '#999',
-                padding: '2px 6px',
-                lineHeight: 1,
-              }}
-            >
-              {'\u2715'}
-            </button>
+        <div style={{ background: 'rgba(255, 255, 255, 0.97)', borderTop: '1px solid #e5e7eb', maxHeight: 280, overflowY: 'auto', backdropFilter: 'blur(8px)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 16px', borderBottom: '1px solid #f0f0f0' }}>
+            <span style={{ fontSize: 13, fontWeight: 600, color: '#333' }}>Cost Breakdown</span>
+            <button onClick={() => setExpanded(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: '#999', padding: '2px 6px', lineHeight: 1 }}>{'\u2715'}</button>
           </div>
-
           {sortedItems.length === 0 ? (
-            <div style={{ padding: 16, textAlign: 'center', color: '#999', fontSize: 13 }}>
-              No items placed yet
-            </div>
+            <div style={{ padding: 16, textAlign: 'center', color: '#999', fontSize: 13 }}>No items placed yet</div>
           ) : (
             <>
               {sortedItems.map((item) => (
-                <div
-                  key={item.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    padding: '8px 16px',
-                    borderBottom: '1px solid #f0f0f0',
-                    fontSize: 13,
-                    gap: 8,
-                  }}
-                >
-                  <span
-                    style={{
-                      flex: 1,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      color: '#333',
-                    }}
-                  >
-                    {item.name}
-                  </span>
-                  <span style={{ fontWeight: 600, color: '#333', minWidth: 60, textAlign: 'right' }}>
-                    {formatCurrency(item.price ?? 0)}
-                  </span>
-                  <button
-                    onClick={() => onRemove(item.id)}
-                    style={{
-                      background: 'none',
-                      border: '1px solid #e5e7eb',
-                      borderRadius: 4,
-                      cursor: 'pointer',
-                      fontSize: 11,
-                      color: '#dc2626',
-                      padding: '2px 8px',
-                      lineHeight: 1.4,
-                    }}
-                    title={`Remove ${item.name}`}
-                  >
-                    Remove
-                  </button>
+                <div key={item.id} style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', borderBottom: '1px solid #f0f0f0', fontSize: 13, gap: 8 }}>
+                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#333' }}>{item.name}</span>
+                  <span style={{ fontWeight: 600, color: '#333', minWidth: 60, textAlign: 'right' }}>{formatCurrency(item.price ?? 0)}</span>
+                  <button onClick={() => onRemove(item.id)} style={{ background: 'none', border: '1px solid #e5e7eb', borderRadius: 4, cursor: 'pointer', fontSize: 11, color: '#dc2626', padding: '2px 8px', lineHeight: 1.4 }} title={`Remove ${item.name}`}>Remove</button>
                 </div>
               ))}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  padding: '10px 16px',
-                  fontWeight: 700,
-                  fontSize: 13,
-                  color: '#333',
-                  borderTop: '2px solid #e5e7eb',
-                }}
-              >
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 16px', fontWeight: 700, fontSize: 13, color: '#333', borderTop: '2px solid #e5e7eb' }}>
                 <span>Total</span>
                 <span>{formatCurrency(total)}</span>
               </div>
@@ -711,91 +578,241 @@ function BudgetBarOverlay({ placedObjects, budget, onRemove }: {
           )}
         </div>
       )}
-
-      {/* Budget Bar */}
-      <div
-        style={{
-          background: 'rgba(255, 255, 255, 0.95)',
-          borderTop: '1px solid #e5e7eb',
-          backdropFilter: 'blur(8px)',
-          cursor: 'pointer',
-          userSelect: 'none',
-        }}
-        onClick={() => setExpanded((prev) => !prev)}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            padding: '8px 16px',
-            gap: 12,
-          }}
-        >
+      <div style={{ background: 'rgba(255, 255, 255, 0.95)', borderTop: '1px solid #e5e7eb', backdropFilter: 'blur(8px)', cursor: 'pointer', userSelect: 'none' }} onClick={() => setExpanded((prev) => !prev)}>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 12 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: '#333', flexShrink: 0 }}>
             Total: {formatCurrency(total)}
-            {budget != null && (
-              <span style={{ color: '#666', fontWeight: 400 }}>
-                {' / '}{formatCurrency(budget)}
-              </span>
-            )}
+            {budget != null && <span style={{ color: '#666', fontWeight: 400 }}>{' / '}{formatCurrency(budget)}</span>}
           </span>
-
           {budget != null && budget > 0 && (
-            <div
-              style={{
-                flex: 1,
-                maxWidth: 300,
-                height: 8,
-                background: '#e5e7eb',
-                borderRadius: 4,
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  height: '100%',
-                  width: `${Math.min(percentage, 100)}%`,
-                  background: barColor,
-                  borderRadius: 4,
-                  transition: 'width 0.3s ease, background 0.3s ease',
-                }}
-              />
+            <div style={{ flex: 1, maxWidth: 300, height: 8, background: '#e5e7eb', borderRadius: 4, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${Math.min(percentage, 100)}%`, background: barColor, borderRadius: 4, transition: 'width 0.3s ease, background 0.3s ease' }} />
             </div>
           )}
-
           {budget != null && (
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 500,
-                color: total > budget ? '#dc2626' : '#16a34a',
-                flexShrink: 0,
-              }}
-            >
-              {total > budget
-                ? `Over by ${formatCurrency(total - budget)}`
-                : `${formatCurrency(budget - total)} remaining`}
+            <span style={{ fontSize: 12, fontWeight: 500, color: total > budget ? '#dc2626' : '#16a34a', flexShrink: 0 }}>
+              {total > budget ? `Over by ${formatCurrency(total - budget)}` : `${formatCurrency(budget - total)} remaining`}
             </span>
           )}
-
-          <span
-            style={{
-              fontSize: 14,
-              color: '#666',
-              transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 0.2s',
-              flexShrink: 0,
-            }}
-          >
-            {'\u25B2'}
-          </span>
+          <span style={{ fontSize: 14, color: '#666', transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s', flexShrink: 0 }}>{'\u25B2'}</span>
         </div>
       </div>
     </div>
   );
 }
 
-// ─── Editor ──────────────────────────────────────────────────────────────────
+// ─── Chat Panel Component ─────────────────────────────────────────────────────
+
+const SUGGESTED_PROMPTS = [
+  'Furnish this room',
+  'Find a sofa under $500',
+  "What's missing?",
+];
+
+function ChatPanel({
+  open,
+  onClose,
+  placedObjects,
+  onPlaceProduct,
+}: {
+  open: boolean;
+  onClose: () => void;
+  placedObjects: PlacedObject[];
+  onPlaceProduct: (obj: PlacedObject) => void;
+}) {
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages]);
+
+  useEffect(() => {
+    if (open) setTimeout(() => chatInputRef.current?.focus(), 100);
+  }, [open]);
+
+  const sendChatMessage = useCallback(
+    async (text: string) => {
+      if (!text.trim() || chatLoading) return;
+
+      const userMsg: ChatMessage = { id: `msg-${Date.now()}`, role: 'user', content: text.trim() };
+      setChatMessages((prev) => [...prev, userMsg]);
+      setChatInput('');
+      setChatLoading(true);
+
+      try {
+        const history = chatMessages.map((m) => ({ role: m.role, content: m.content }));
+        const res = await fetch('/api/ai/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: text.trim(),
+            context: {
+              placedObjects: placedObjects.map((o) => ({
+                id: o.id, name: o.name, position: o.position, dimensions: o.dimensions, color: o.color,
+              })),
+              roomWidth: 10,
+              roomDepth: 10,
+            },
+            history,
+          }),
+        });
+        if (!res.ok) throw new Error(`API error: ${res.status}`);
+        const data = await res.json();
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `msg-${Date.now()}-ai`,
+            role: 'assistant',
+            content: data.reply || 'Sorry, I could not generate a response.',
+            suggestions: data.suggestions,
+          },
+        ]);
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'Unknown error';
+        setChatMessages((prev) => [
+          ...prev,
+          { id: `msg-${Date.now()}-err`, role: 'assistant', content: `Sorry, something went wrong: ${errMsg}` },
+        ]);
+      } finally {
+        setChatLoading(false);
+      }
+    },
+    [chatMessages, chatLoading, placedObjects],
+  );
+
+  const handleChatSubmit = useCallback(
+    (e: React.FormEvent) => { e.preventDefault(); sendChatMessage(chatInput); },
+    [chatInput, sendChatMessage],
+  );
+
+  const handlePlaceSuggestion = useCallback(
+    (s: AISuggestion) => {
+      const dims = s.dimensions ?? { width: 1, height: 1, depth: 1 };
+      onPlaceProduct({
+        id: `ai-${s.id}-${Date.now()}`,
+        name: s.name,
+        position: [(Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4],
+        dimensions: dims,
+        color: s.color ?? '#808080',
+        price: s.price ?? 0,
+      });
+    },
+    [onPlaceProduct],
+  );
+
+  if (!open) return null;
+
+  return (
+    <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 350, background: '#fff', borderLeft: '1px solid #e0e0e0', display: 'flex', flexDirection: 'column', zIndex: 50, fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid #e0e0e0', background: '#fafafa' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z" />
+          </svg>
+          <span style={{ fontWeight: 600, fontSize: 14, color: '#1a1a2e' }}>AI Design Assistant</span>
+        </div>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: '#666', fontSize: 18, lineHeight: 1 }} aria-label="Close chat">{'\u2715'}</button>
+      </div>
+
+      {/* Messages */}
+      <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {chatMessages.length === 0 && !chatLoading && (
+          <div style={{ textAlign: 'center', color: '#888', fontSize: 13, marginTop: 40 }}>
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c0c0c0" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ margin: '0 auto 12px', display: 'block' }}>
+              <path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z" />
+            </svg>
+            <div>Ask me about room design, furniture, or layout advice.</div>
+          </div>
+        )}
+
+        {chatMessages.map((msg) => (
+          <div key={msg.id} style={{ display: 'flex', justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
+            <div style={{
+              maxWidth: '85%', padding: '10px 14px',
+              borderRadius: msg.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
+              background: msg.role === 'user' ? '#4f46e5' : '#f3f4f6',
+              color: msg.role === 'user' ? '#fff' : '#1f2937',
+              fontSize: 13, lineHeight: '1.5', wordBreak: 'break-word',
+            }}>
+              {msg.content}
+              {msg.suggestions && msg.suggestions.length > 0 && (
+                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {msg.suggestions.map((s, i) => (
+                    <div key={`${s.id}-${i}`} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8, padding: 10, color: '#1f2937' }}>
+                      <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>
+                        {s.name}
+                        {s.price != null && <span style={{ fontWeight: 400, color: '#6b7280', marginLeft: 6 }}>${s.price}</span>}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 8 }}>{s.reason}</div>
+                      <button
+                        onClick={() => handlePlaceSuggestion(s)}
+                        style={{ background: '#4f46e5', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 14px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Place in Room
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {chatLoading && (
+          <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+            <div style={{ padding: '10px 14px', borderRadius: '14px 14px 14px 4px', background: '#f3f4f6', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#9ca3af', animation: 'chat-pulse 1.2s ease-in-out infinite' }} />
+              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#9ca3af', animation: 'chat-pulse 1.2s ease-in-out 0.2s infinite' }} />
+              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#9ca3af', animation: 'chat-pulse 1.2s ease-in-out 0.4s infinite' }} />
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Suggested prompts */}
+      {chatMessages.length === 0 && !chatLoading && (
+        <div style={{ padding: '0 16px 12px', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {SUGGESTED_PROMPTS.map((prompt) => (
+            <button key={prompt} onClick={() => sendChatMessage(prompt)} style={{
+              background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 16, padding: '6px 14px', fontSize: 12, color: '#4f46e5', cursor: 'pointer', fontWeight: 500, whiteSpace: 'nowrap',
+            }}>
+              {prompt}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Input */}
+      <form onSubmit={handleChatSubmit} style={{ display: 'flex', padding: '12px 16px', borderTop: '1px solid #e0e0e0', background: '#fafafa', gap: 8 }}>
+        <input
+          ref={chatInputRef}
+          value={chatInput}
+          onChange={(e) => setChatInput(e.target.value)}
+          placeholder="Ask about your room..."
+          disabled={chatLoading}
+          style={{ flex: 1, padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13, outline: 'none', background: chatLoading ? '#f3f4f6' : '#fff' }}
+        />
+        <button
+          type="submit"
+          disabled={chatLoading || !chatInput.trim()}
+          style={{ background: chatLoading || !chatInput.trim() ? '#c7d2fe' : '#4f46e5', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 14px', cursor: chatLoading || !chatInput.trim() ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600 }}
+        >
+          Send
+        </button>
+      </form>
+
+      <style>{`@keyframes chat-pulse { 0%,80%,100%{opacity:0.3;transform:scale(0.8)} 40%{opacity:1;transform:scale(1.1)} }`}</style>
+    </div>
+  );
+}
+
+// ─── Main Editor Component ────────────────────────────────────────────────────
 
 export const Editor = React.memo(
   forwardRef<EditorHandle, EditorProps>(function Editor(
@@ -808,6 +825,7 @@ export const Editor = React.memo(
     const [measurements, setMeasurements] = useState<Measurement[]>([]);
     const [measureMode, setMeasureMode] = useState(false);
     const [pendingStart, setPendingStart] = useState<[number, number, number] | null>(null);
+    const [chatOpen, setChatOpen] = useState(false);
 
     useEffect(() => {
       if (initializedRef.current) return;
@@ -823,14 +841,10 @@ export const Editor = React.memo(
 
     useImperativeHandle(ref, () => ({ placeProduct }), [placeProduct]);
 
-    // ─── Measurement handlers ──────────────────────────────────────────
-
     const handleMeasureClick = useCallback((point: [number, number, number]) => {
       if (!pendingStart) {
-        // First click: set start point
         setPendingStart(point);
       } else {
-        // Second click: compute distance and add measurement
         const dx = point[0] - pendingStart[0];
         const dy = point[1] - pendingStart[1];
         const dz = point[2] - pendingStart[2];
@@ -857,7 +871,7 @@ export const Editor = React.memo(
 
     const toggleMeasureMode = useCallback(() => {
       setMeasureMode((prev) => {
-        if (prev) setPendingStart(null); // clear pending when exiting
+        if (prev) setPendingStart(null);
         return !prev;
       });
     }, []);
@@ -898,81 +912,57 @@ export const Editor = React.memo(
             sceneState={sceneState}
           />
         </Canvas>
-        {/* ─── Measurement Toolbar Overlay ─────────────────────────────── */}
-        <div style={{
-          position: 'absolute',
-          top: 12,
-          left: 12,
-          display: 'flex',
-          gap: '6px',
-          zIndex: 10,
-        }}>
-          <button
-            onClick={toggleMeasureMode}
-            title={measureMode ? 'Exit measure mode' : 'Measure distance'}
-            style={{
-              width: 36,
-              height: 36,
-              border: measureMode ? '2px solid #ff4444' : '1px solid rgba(255,255,255,0.3)',
-              borderRadius: 6,
-              background: measureMode ? 'rgba(200, 30, 30, 0.85)' : 'rgba(0,0,0,0.6)',
-              color: 'white',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 18,
-              padding: 0,
-            }}
-          >
-            {/* Ruler icon */}
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z" />
-              <path d="m14.5 12.5 2-2" />
-              <path d="m11.5 9.5 2-2" />
-              <path d="m8.5 6.5 2-2" />
-              <path d="m17.5 15.5 2-2" />
-            </svg>
-          </button>
-          {measurements.length > 0 && (
-            <button
-              onClick={handleClearMeasurements}
-              title="Clear all measurements"
-              style={{
-                height: 36,
-                border: '1px solid rgba(255,255,255,0.3)',
-                borderRadius: 6,
-                background: 'rgba(0,0,0,0.6)',
-                color: 'white',
-                cursor: 'pointer',
-                padding: '0 10px',
-                fontSize: 12,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Clear All
-            </button>
-          )}
-          {measureMode && (
-            <div style={{
-              height: 36,
-              display: 'flex',
-              alignItems: 'center',
-              padding: '0 10px',
-              background: 'rgba(200, 30, 30, 0.75)',
-              borderRadius: 6,
-              color: 'white',
-              fontSize: 12,
-              whiteSpace: 'nowrap',
-            }}>
-              {pendingStart ? 'Click end point' : 'Click start point'}
-            </div>
-          )}
-        </div>
         <BudgetBarOverlay
           placedObjects={placedObjects}
           budget={budget}
           onRemove={handleRemoveObject}
+        />
+
+        {/* AI Chat Toggle Button */}
+        {!chatOpen && (
+          <button
+            onClick={() => setChatOpen(true)}
+            style={{
+              position: 'absolute',
+              bottom: 60,
+              right: 16,
+              width: 48,
+              height: 48,
+              borderRadius: '50%',
+              background: '#4f46e5',
+              color: '#fff',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 12px rgba(79, 70, 229, 0.4)',
+              zIndex: 45,
+              transition: 'transform 0.2s, box-shadow 0.2s',
+            }}
+            aria-label="Open AI assistant"
+            title="AI Design Assistant"
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1.1)';
+              (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 6px 16px rgba(79, 70, 229, 0.5)';
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1)';
+              (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 12px rgba(79, 70, 229, 0.4)';
+            }}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z" />
+            </svg>
+          </button>
+        )}
+
+        {/* AI Chat Panel */}
+        <ChatPanel
+          open={chatOpen}
+          onClose={() => setChatOpen(false)}
+          placedObjects={placedObjects}
+          onPlaceProduct={placeProduct}
         />
       </div>
     );

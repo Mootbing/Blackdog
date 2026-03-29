@@ -161,7 +161,7 @@ export async function POST(req: NextRequest) {
     const jsonMatch = textContent.match(/```json\s*([\s\S]*?)```/);
     if (jsonMatch) {
       try {
-        const parsed = JSON.parse(jsonMatch[1]);
+        const parsed = JSON.parse(jsonMatch[1]!);
         if (Array.isArray(parsed)) {
           suggestions = parsed;
         } else if (parsed.suggestions && Array.isArray(parsed.suggestions)) {
@@ -174,13 +174,15 @@ export async function POST(req: NextRequest) {
 
     // Also try to find JSON array without code blocks (AI might output inline JSON)
     if (suggestions.length === 0) {
-      // Try to find a "suggestions" JSON array pattern
-      const suggestionsMatch = textContent.match(
-        /"suggestions"\s*:\s*(\[[\s\S]*?\])\s*[}\n]/
-      );
-      if (suggestionsMatch) {
+      // Match a standalone JSON array that looks like suggestions
+      // Pattern: [...] containing objects with "name" and "id" fields
+      const arrayMatch = textContent.match(/\[\s*\{[\s\S]*?"name"[\s\S]*?"id"[\s\S]*?\}\s*\]/);
+      if (arrayMatch) {
         try {
-          suggestions = JSON.parse(suggestionsMatch[1]);
+          const parsed = JSON.parse(arrayMatch[0]);
+          if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].name && parsed[0].id) {
+            suggestions = parsed;
+          }
         } catch {
           // Ignore
         }
@@ -189,8 +191,14 @@ export async function POST(req: NextRequest) {
 
     // Clean the reply text — remove JSON blocks for cleaner display
     let reply = textContent.replace(/```json[\s\S]*?```/g, "").trim();
+    // Remove inline JSON arrays that were extracted as suggestions
+    if (suggestions.length > 0) {
+      reply = reply.replace(/\*?\*?suggestions\*?\*?\s*:?\s*\[\s*\{[\s\S]*?\}\s*\]/i, "").trim();
+    }
     // Also remove trailing JSON objects that might have been part of structured output
     reply = reply.replace(/\{[\s\S]*"suggestions"[\s\S]*\}\s*$/, "").trim();
+    // Clean up trailing whitespace and empty lines
+    reply = reply.replace(/\n{3,}/g, "\n\n").trim();
 
     return NextResponse.json({
       reply: reply || "I can help you with room design! What would you like to do?",

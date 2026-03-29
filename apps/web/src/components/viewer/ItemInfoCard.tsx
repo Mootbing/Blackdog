@@ -33,11 +33,11 @@ export function ItemInfoCard({ item, onClose, onAddToCart }: ItemInfoCardProps) 
   }).format(item.price);
 
   return (
-    <div className="absolute right-4 top-4 z-10 w-72 animate-slide-in-from-right rounded-xl border border-border bg-white shadow-xl">
+    <div className="absolute right-4 top-4 z-10 w-72 animate-slide-in-from-right rounded-xl border border-border dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl">
       {/* Close button */}
       <button
         onClick={onClose}
-        className="absolute right-2 top-2 z-10 rounded-full bg-white/80 p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+        className="absolute right-2 top-2 z-10 rounded-full bg-white dark:bg-gray-900/80 p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 dark:bg-gray-800 hover:text-gray-700 dark:text-gray-300"
       >
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -45,7 +45,7 @@ export function ItemInfoCard({ item, onClose, onAddToCart }: ItemInfoCardProps) 
       </button>
 
       {/* Thumbnail */}
-      <div className="relative aspect-square w-full overflow-hidden rounded-t-xl bg-gray-100">
+      <div className="relative aspect-square w-full overflow-hidden rounded-t-xl bg-gray-100 dark:bg-gray-800">
         {item.thumbnail ? (
           <Image
             src={item.thumbnail}
@@ -64,11 +64,11 @@ export function ItemInfoCard({ item, onClose, onAddToCart }: ItemInfoCardProps) 
 
       {/* Info */}
       <div className="p-4">
-        <h3 className="text-sm font-semibold text-gray-900">{item.name}</h3>
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{item.name}</h3>
         <p className="mt-1 text-lg font-bold text-primary">{formattedPrice}</p>
 
         {dimensions && (
-          <p className="mt-2 text-xs text-gray-500">
+          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
             Dimensions: {dimensions}
           </p>
         )}

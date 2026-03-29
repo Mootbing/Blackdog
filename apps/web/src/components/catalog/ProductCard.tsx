@@ -37,9 +37,9 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
     setTimeout(() => setAdded(false), 1500);
   };
   return (
-    <div className="group flex flex-col overflow-hidden rounded-lg border border-border bg-white transition-shadow hover:shadow-md">
+    <div className="group flex flex-col overflow-hidden rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 transition-shadow hover:shadow-md">
       {/* Thumbnail */}
-      <div className="relative aspect-square overflow-hidden bg-gray-50">
+      <div className="relative aspect-square overflow-hidden bg-gray-50 dark:bg-gray-800/50">
         {product.thumbnail ? (
           <img
             src={`/api/img?url=${encodeURIComponent(product.thumbnail)}`}
@@ -78,7 +78,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
       {/* Info */}
       <div className="flex flex-1 flex-col p-2">
         <p
-          className="line-clamp-2 text-xs font-medium text-gray-900"
+          className="line-clamp-2 text-xs font-medium text-gray-900 dark:text-gray-100"
           title={product.name}
         >
           {product.name}
@@ -86,7 +86,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
 
         <div className="mt-1 flex items-center gap-1">
           {product.price > 0 ? (
-            <span className="text-sm font-bold text-gray-900">
+            <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
               ${product.price.toFixed(2)}
             </span>
           ) : (
@@ -116,7 +116,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
               href={product.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center rounded-md border border-border px-2 text-[10px] text-gray-500 hover:bg-gray-50"
+              className="inline-flex items-center rounded-md border border-border dark:border-gray-700 px-2 text-[10px] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
             >
               View
             </a>
@@ -124,7 +124,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
           <button
             onClick={handleAddToCart}
             disabled={product.price <= 0}
-            className="inline-flex items-center justify-center rounded-md border border-border px-1.5 text-gray-500 transition-colors hover:bg-gray-50 hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center rounded-md border border-border dark:border-gray-700 px-1.5 text-gray-500 dark:text-gray-400 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50 hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed"
             title={added ? "Added to cart!" : "Add to cart"}
           >
             {added ? (

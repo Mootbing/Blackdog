@@ -165,8 +165,8 @@ export default function NewProjectPage() {
   if (status === "unauthenticated") {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-        <h1 className="text-2xl font-bold text-gray-900">Sign in required</h1>
-        <p className="mt-2 text-gray-600">Please sign in to create a project.</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Sign in required</h1>
+        <p className="mt-2 text-gray-600 dark:text-gray-400">Please sign in to create a project.</p>
       </div>
     );
   }
@@ -238,8 +238,8 @@ export default function NewProjectPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">New Project</h1>
-        <p className="mt-1 text-sm text-gray-600">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">New Project</h1>
+        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
           Set up your room design project
         </p>
       </div>
@@ -249,7 +249,7 @@ export default function NewProjectPage() {
           <CardContent className="space-y-6 pt-6">
             {/* Project Name */}
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700">
+              <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Project Name
               </label>
               <Input
@@ -263,7 +263,7 @@ export default function NewProjectPage() {
 
             {/* Address */}
             <div>
-              <label htmlFor="address" className="block text-sm font-medium text-gray-700">
+              <label htmlFor="address" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Address
               </label>
               <div className="mt-1">
@@ -279,14 +279,14 @@ export default function NewProjectPage() {
                   placeholder="Enter the property address..."
                 />
               </div>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 Used for sunlight simulation and delivery estimates.
               </p>
             </div>
 
             {/* Budget */}
             <div>
-              <label htmlFor="budget" className="block text-sm font-medium text-gray-700">
+              <label htmlFor="budget" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Budget{" "}
                 <span className="font-normal text-gray-400">(optional)</span>
               </label>
@@ -309,14 +309,14 @@ export default function NewProjectPage() {
 
             {/* Floor Plan Upload */}
             <div>
-              <label className="block text-sm font-medium text-gray-700">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Upload Floor Plan{" "}
                 <span className="font-normal text-gray-400">(optional)</span>
               </label>
               <div className="mt-1">
                 <label
                   htmlFor="floorplan"
-                  className="flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-gray-300 px-6 py-8 transition-colors hover:border-primary-300 hover:bg-primary-50/50"
+                  className="flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 px-6 py-8 transition-colors hover:border-primary-300 hover:bg-primary-50/50"
                 >
                   <div className="text-center">
                     <svg
@@ -328,7 +328,7 @@ export default function NewProjectPage() {
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
                     </svg>
-                    <p className="mt-2 text-sm text-gray-600">
+                    <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
                       {floorplan ? floorplan.name : "Click to upload SVG or PNG"}
                     </p>
                     <p className="mt-1 text-xs text-gray-400">
@@ -350,7 +350,7 @@ export default function NewProjectPage() {
             </div>
 
             {/* LiDAR Section */}
-            <div className="rounded-lg bg-gray-50 p-4">
+            <div className="rounded-lg bg-gray-50 dark:bg-gray-800/50 p-4">
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary">
                   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -358,10 +358,10 @@ export default function NewProjectPage() {
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-gray-900">
+                  <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                     Scan with LiDAR
                   </h4>
-                  <p className="mt-1 text-xs text-gray-600">
+                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
                     Use your iPhone or iPad Pro&apos;s LiDAR sensor for an accurate
                     3D scan of your room. Open the BlackDog app on your device
                     after creating the project.
@@ -373,7 +373,7 @@ export default function NewProjectPage() {
 
           {/* AI Parsing Status */}
           {isParsingFloorplan && (
-            <CardContent className="border-t border-border">
+            <CardContent className="border-t border-border dark:border-gray-700">
               <div className="flex items-center gap-3 rounded-lg bg-blue-50 p-4">
                 <Spinner size="sm" />
                 <div>
@@ -390,14 +390,14 @@ export default function NewProjectPage() {
 
           {/* Floorplan Error */}
           {floorplanError && !isParsingFloorplan && (
-            <CardContent className="border-t border-border">
+            <CardContent className="border-t border-border dark:border-gray-700">
               <div className="rounded-lg bg-amber-50 p-4">
                 <p className="text-sm text-amber-800">{floorplanError}</p>
               </div>
             </CardContent>
           )}
 
-          <CardFooter className="flex justify-end gap-3 border-t border-border pt-6">
+          <CardFooter className="flex justify-end gap-3 border-t border-border dark:border-gray-700 pt-6">
             <Button
               type="button"
               variant="outline"

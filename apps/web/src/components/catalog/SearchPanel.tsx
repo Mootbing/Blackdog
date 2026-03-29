@@ -64,7 +64,7 @@ export function SearchPanel({ onPlaceProduct, className }: SearchPanelProps) {
             className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               selectedCategory === cat
                 ? "bg-primary text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200"
             }`}
           >
             {cat}
@@ -80,7 +80,7 @@ export function SearchPanel({ onPlaceProduct, className }: SearchPanelProps) {
           </div>
         ) : data && data.products.length > 0 ? (
           <>
-            <p className="mb-3 text-xs text-gray-500">
+            <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
               {data.total} result{data.total !== 1 ? "s" : ""}
             </p>
             <div className="grid grid-cols-2 gap-3">
@@ -94,7 +94,7 @@ export function SearchPanel({ onPlaceProduct, className }: SearchPanelProps) {
             </div>
           </>
         ) : (
-          <div className="py-12 text-center text-sm text-gray-500">
+          <div className="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
             {query
               ? "No products found. Try a different search."
               : "Search for furniture to get started."}

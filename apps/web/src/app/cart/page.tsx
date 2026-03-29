@@ -11,9 +11,9 @@ function CartItemRow({ item }: { item: CartItem }) {
   const lineTotal = item.price * item.quantity;
 
   return (
-    <div className="flex gap-4 rounded-lg border border-border bg-white p-4">
+    <div className="flex gap-4 rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
       {/* Thumbnail */}
-      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-gray-100">
+      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-gray-100 dark:bg-gray-800">
         {item.thumbnail ? (
           <img
             src={`/api/img?url=${encodeURIComponent(item.thumbnail)}`}
@@ -42,10 +42,10 @@ function CartItemRow({ item }: { item: CartItem }) {
       {/* Details */}
       <div className="flex min-w-0 flex-1 flex-col justify-between">
         <div>
-          <h3 className="line-clamp-2 text-sm font-medium text-gray-900">
+          <h3 className="line-clamp-2 text-sm font-medium text-gray-900 dark:text-gray-100">
             {item.name}
           </h3>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
             ${item.price.toFixed(2)} each
           </p>
         </div>
@@ -64,17 +64,17 @@ function CartItemRow({ item }: { item: CartItem }) {
 
       {/* Price + Quantity + Remove */}
       <div className="flex flex-col items-end justify-between">
-        <p className="text-sm font-semibold text-gray-900">
+        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
           ${lineTotal.toFixed(2)}
         </p>
 
         <div className="flex items-center gap-2">
           {/* Quantity Selector */}
-          <div className="flex items-center rounded-md border border-border">
+          <div className="flex items-center rounded-md border border-border dark:border-gray-700">
             <button
               onClick={() => updateQuantity(item.id, item.quantity - 1)}
               disabled={item.quantity <= 1}
-              className="px-2 py-1 text-gray-500 hover:bg-gray-50 disabled:opacity-50"
+              className="px-2 py-1 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50 disabled:opacity-50"
             >
               -
             </button>
@@ -83,7 +83,7 @@ function CartItemRow({ item }: { item: CartItem }) {
             </span>
             <button
               onClick={() => updateQuantity(item.id, item.quantity + 1)}
-              className="px-2 py-1 text-gray-500 hover:bg-gray-50"
+              className="px-2 py-1 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
             >
               +
             </button>
@@ -92,7 +92,7 @@ function CartItemRow({ item }: { item: CartItem }) {
           {/* Remove */}
           <button
             onClick={() => removeItem(item.id)}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-destructive"
+            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 dark:bg-gray-800 hover:text-destructive"
             title="Remove item"
           >
             <svg
@@ -127,7 +127,7 @@ export default function CartPage() {
   if (!mounted) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-200 border-t-primary" />
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-200 dark:border-gray-700 border-t-primary" />
       </div>
     );
   }
@@ -148,10 +148,10 @@ export default function CartPage() {
             d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"
           />
         </svg>
-        <h1 className="mt-4 text-xl font-bold text-gray-900">
+        <h1 className="mt-4 text-xl font-bold text-gray-900 dark:text-gray-100">
           Your cart is empty
         </h1>
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           Browse the catalog and add furniture to your cart.
         </p>
         <Link href="/projects">
@@ -171,8 +171,8 @@ export default function CartPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Shopping Cart</h1>
-          <p className="mt-1 text-sm text-gray-600">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Shopping Cart</h1>
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
             {itemCount} item{itemCount !== 1 ? "s" : ""} in your cart
           </p>
         </div>
@@ -182,7 +182,7 @@ export default function CartPage() {
               clearCart();
             }
           }}
-          className="text-sm text-gray-500 hover:text-destructive"
+          className="text-sm text-gray-500 dark:text-gray-400 hover:text-destructive"
         >
           Clear cart
         </button>
@@ -198,30 +198,30 @@ export default function CartPage() {
 
         {/* Order Summary */}
         <div className="lg:col-span-1">
-          <div className="sticky top-24 rounded-lg border border-border bg-white p-6">
-            <h2 className="text-lg font-semibold text-gray-900">
+          <div className="sticky top-24 rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Order Summary
             </h2>
 
             <div className="mt-4 space-y-3">
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Subtotal</span>
-                <span className="font-medium text-gray-900">
+                <span className="text-gray-600 dark:text-gray-400">Subtotal</span>
+                <span className="font-medium text-gray-900 dark:text-gray-100">
                   ${subtotal.toFixed(2)}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600">Estimated Tax (8%)</span>
-                <span className="font-medium text-gray-900">
+                <span className="text-gray-600 dark:text-gray-400">Estimated Tax (8%)</span>
+                <span className="font-medium text-gray-900 dark:text-gray-100">
                   ${tax.toFixed(2)}
                 </span>
               </div>
-              <div className="border-t border-border pt-3">
+              <div className="border-t border-border dark:border-gray-700 pt-3">
                 <div className="flex justify-between">
-                  <span className="text-base font-semibold text-gray-900">
+                  <span className="text-base font-semibold text-gray-900 dark:text-gray-100">
                     Total
                   </span>
-                  <span className="text-base font-semibold text-gray-900">
+                  <span className="text-base font-semibold text-gray-900 dark:text-gray-100">
                     ${total.toFixed(2)}
                   </span>
                 </div>
