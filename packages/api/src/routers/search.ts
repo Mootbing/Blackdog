@@ -105,29 +105,43 @@ export const searchRouter = router({
     .query(async ({ input }) => {
       const { query, category, page, perPage } = input;
 
-      // If user typed a search query, try live Amazon scraping first
-      let results: AmazonProduct[] = [];
+      // Primary: search IKEA's public API for real products
+      const searchTerm = category
+        ? `${category} ${query}`.trim()
+        : query || "furniture";
 
-      // Try live product search if user typed a meaningful query
-      if (query && query.length >= 2) {
+      if (searchTerm.length >= 2) {
         try {
-          const { scrapeAmazonSearch } = await import("../lib/amazonScraper");
-          const searchTerm = category ? `${category} ${query}` : `furniture ${query}`;
-          const scraped = await scrapeAmazonSearch(searchTerm, page);
+          const { searchIkea } = await import("../lib/ikeaScraper");
+          const ikeaResults = await searchIkea(searchTerm, perPage + 5);
 
-          if (scraped.length > 0) {
-            results = scraped.map(scrapedToProduct).filter((p) => p.price > 0);
-            if (input.minPrice !== undefined) results = results.filter((p) => p.price >= input.minPrice!);
-            if (input.maxPrice !== undefined) results = results.filter((p) => p.price <= input.maxPrice!);
-            if (input.sortBy === "price_asc") results.sort((a, b) => a.price - b.price);
-            else if (input.sortBy === "price_desc") results.sort((a, b) => b.price - a.price);
+          if (ikeaResults.length > 0) {
+            let products: AmazonProduct[] = ikeaResults.map((p) => ({
+              id: p.id,
+              asin: p.id,
+              name: p.name,
+              price: p.price,
+              thumbnail: p.thumbnail,
+              category: p.typeName.toLowerCase() || "furniture",
+              url: p.url,
+              modelUrl: null,
+              dimensions: null,
+              rating: p.rating ?? 0,
+              vendor: "ikea",
+            }));
 
-            if (results.length > 0) {
+            // Apply price filters
+            if (input.minPrice !== undefined) products = products.filter((p) => p.price >= input.minPrice!);
+            if (input.maxPrice !== undefined) products = products.filter((p) => p.price <= input.maxPrice!);
+            if (input.sortBy === "price_asc") products.sort((a, b) => a.price - b.price);
+            else if (input.sortBy === "price_desc") products.sort((a, b) => b.price - a.price);
+
+            if (products.length > 0) {
               return {
-                products: results.slice(0, perPage),
-                total: results.length,
+                products: products.slice(0, perPage),
+                total: products.length,
                 page,
-                source: "amazon-live" as const,
+                source: "ikea" as const,
               };
             }
           }

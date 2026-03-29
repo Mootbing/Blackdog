@@ -42,7 +42,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
       <div className="relative aspect-square overflow-hidden bg-gray-50 dark:bg-gray-800/50">
         {product.thumbnail ? (
           <img
-            src={`/api/img?url=${encodeURIComponent(product.thumbnail)}`}
+            src={product.thumbnail.includes('amazon.com') ? `/api/img?url=${encodeURIComponent(product.thumbnail)}` : product.thumbnail}
             alt={product.name}
             className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105"
             loading="lazy"
@@ -118,7 +118,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
               rel="noopener noreferrer"
               className="inline-flex items-center rounded-md border border-border dark:border-gray-700 px-2 text-[10px] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
             >
-              View
+              {product.vendor === 'ikea' ? 'IKEA' : 'View'}
             </a>
           )}
           <button
