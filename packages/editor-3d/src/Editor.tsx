@@ -614,11 +614,17 @@ function ChatPanel({
   onClose,
   placedObjects,
   onPlaceProduct,
+  roomWidth,
+  roomDepth,
+  roomNames,
 }: {
   open: boolean;
   onClose: () => void;
   placedObjects: PlacedObject[];
   onPlaceProduct: (obj: PlacedObject) => void;
+  roomWidth: number;
+  roomDepth: number;
+  roomNames: string[];
 }) {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
@@ -654,8 +660,9 @@ function ChatPanel({
               placedObjects: placedObjects.map((o) => ({
                 id: o.id, name: o.name, position: o.position, dimensions: o.dimensions, color: o.color,
               })),
-              roomWidth: 10,
-              roomDepth: 10,
+              roomWidth,
+              roomDepth,
+              roomNames,
             },
             history,
           }),
@@ -827,6 +834,34 @@ export const Editor = React.memo(
     const [pendingStart, setPendingStart] = useState<[number, number, number] | null>(null);
     const [chatOpen, setChatOpen] = useState(false);
 
+    // Compute actual room dimensions from sceneState
+    const { computedWidth, computedDepth, roomNames } = useMemo(() => {
+      if (!sceneState) return { computedWidth: 10, computedDepth: 10, roomNames: [] as string[] };
+      const state = sceneState as any;
+      const rooms = state.rooms as any[] | undefined;
+      if (!rooms || rooms.length === 0) return { computedWidth: 10, computedDepth: 10, roomNames: [] as string[] };
+
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      const names: string[] = [];
+      for (const room of rooms) {
+        if (room.name) names.push(room.name);
+        const poly = room.boundaryPolygon as { x: number; z: number }[] | undefined;
+        if (!poly) continue;
+        for (const p of poly) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.z < minZ) minZ = p.z;
+          if (p.z > maxZ) maxZ = p.z;
+        }
+      }
+      if (!isFinite(minX)) return { computedWidth: 10, computedDepth: 10, roomNames: names };
+      return {
+        computedWidth: Math.round((maxX - minX) * 100) / 100,
+        computedDepth: Math.round((maxZ - minZ) * 100) / 100,
+        roomNames: names,
+      };
+    }, [sceneState]);
+
     useEffect(() => {
       if (initializedRef.current) return;
       initializedRef.current = true;
@@ -963,6 +998,9 @@ export const Editor = React.memo(
           onClose={() => setChatOpen(false)}
           placedObjects={placedObjects}
           onPlaceProduct={placeProduct}
+          roomWidth={computedWidth}
+          roomDepth={computedDepth}
+          roomNames={roomNames}
         />
       </div>
     );

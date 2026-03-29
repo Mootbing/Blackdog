@@ -24,6 +24,7 @@ interface RequestBody {
     placedObjects?: PlacedObjectContext[];
     roomWidth?: number;
     roomDepth?: number;
+    roomNames?: string[];
   };
   history?: HistoryMessage[];
 }
@@ -45,7 +46,8 @@ function buildSystemPrompt(context: RequestBody["context"]): string {
 ## Current Room
 
 Room size: ${context.roomWidth ?? 10}m x ${context.roomDepth ?? 10}m
-Floor area: ~${(context.roomWidth ?? 10) * (context.roomDepth ?? 10)} sq m
+Floor area: ~${Math.round((context.roomWidth ?? 10) * (context.roomDepth ?? 10) * 100) / 100} sq m
+${context.roomNames && context.roomNames.length > 0 ? `Rooms detected: ${context.roomNames.join(', ')}` : 'Room type: General living space'}
 
 ### Currently Placed Items (${objects.length})
 ${placedList}
