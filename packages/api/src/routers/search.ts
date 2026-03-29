@@ -105,19 +105,58 @@ export const searchRouter = router({
     .query(async ({ input }) => {
       const { query, category, page, perPage } = input;
 
-      // Primary: search IKEA's public API for real products
+      // Estimate dimensions from product type name
+      function estimateDims(typeName: string): { width: number; height: number; depth: number } {
+        const t = typeName.toLowerCase();
+        if (t.includes('sofa') || t.includes('couch') || t.includes('sectional')) return { width: 2.0, height: 0.85, depth: 0.9 };
+        if (t.includes('loveseat')) return { width: 1.5, height: 0.85, depth: 0.9 };
+        if (t.includes('armchair') || t.includes('accent chair') || t.includes('recliner')) return { width: 0.75, height: 0.85, depth: 0.8 };
+        if (t.includes('office chair') || t.includes('desk chair') || t.includes('gaming')) return { width: 0.65, height: 1.1, depth: 0.65 };
+        if (t.includes('dining chair') || t.includes('chair')) return { width: 0.45, height: 0.85, depth: 0.5 };
+        if (t.includes('coffee table')) return { width: 1.1, height: 0.45, depth: 0.6 };
+        if (t.includes('dining table') || t.includes('table')) return { width: 1.4, height: 0.75, depth: 0.85 };
+        if (t.includes('desk')) return { width: 1.2, height: 0.75, depth: 0.6 };
+        if (t.includes('bed')) return { width: 1.6, height: 0.4, depth: 2.1 };
+        if (t.includes('nightstand') || t.includes('bedside')) return { width: 0.4, height: 0.5, depth: 0.35 };
+        if (t.includes('dresser')) return { width: 1.2, height: 0.8, depth: 0.5 };
+        if (t.includes('bookcase') || t.includes('shelf') || t.includes('shelving')) return { width: 0.8, height: 1.8, depth: 0.3 };
+        if (t.includes('wardrobe') || t.includes('closet')) return { width: 1.0, height: 2.0, depth: 0.6 };
+        if (t.includes('tv') || t.includes('media') || t.includes('console')) return { width: 1.5, height: 0.55, depth: 0.4 };
+        if (t.includes('floor lamp')) return { width: 0.3, height: 1.5, depth: 0.3 };
+        if (t.includes('lamp')) return { width: 0.2, height: 0.45, depth: 0.2 };
+        if (t.includes('rug') || t.includes('carpet')) return { width: 2.0, height: 0.01, depth: 1.5 };
+        if (t.includes('mirror')) return { width: 0.6, height: 0.8, depth: 0.03 };
+        if (t.includes('ottoman') || t.includes('pouf') || t.includes('footstool')) return { width: 0.6, height: 0.4, depth: 0.6 };
+        if (t.includes('stool') || t.includes('bar')) return { width: 0.4, height: 0.65, depth: 0.4 };
+        if (t.includes('cabinet') || t.includes('sideboard')) return { width: 1.2, height: 0.85, depth: 0.4 };
+        return { width: 0.8, height: 0.8, depth: 0.5 };
+      }
+
+      // Search all providers in parallel
       const searchTerm = category
         ? `${category} ${query}`.trim()
-        : query || "furniture";
+        : `${query} furniture`.trim();
 
       if (searchTerm.length >= 2) {
         try {
-          const { searchIkea } = await import("../lib/ikeaScraper");
-          const ikeaResults = await searchIkea(searchTerm, perPage + 5);
+          const [{ searchIkea }, { searchWalmart }, { searchTarget }] = await Promise.all([
+            import("../lib/ikeaScraper"),
+            import("../lib/walmartScraper"),
+            import("../lib/targetScraper"),
+          ]);
 
-          if (ikeaResults.length > 0) {
-            let products: AmazonProduct[] = ikeaResults.map((p) => ({
-              id: p.id,
+          const [ikeaResults, walmartResults, targetResults] = await Promise.all([
+            searchIkea(searchTerm, 10).catch(() => []),
+            searchWalmart(searchTerm).catch(() => []),
+            searchTarget(searchTerm).catch(() => []),
+          ]);
+
+          let allProducts: AmazonProduct[] = [];
+
+          // Map IKEA
+          for (const p of ikeaResults) {
+            allProducts.push({
+              id: `ikea-${p.id}`,
               asin: p.id,
               name: p.name,
               price: p.price,
@@ -125,25 +164,81 @@ export const searchRouter = router({
               category: p.typeName.toLowerCase() || "furniture",
               url: p.url,
               modelUrl: null,
-              dimensions: null,
+              dimensions: estimateDims(p.typeName || p.name),
               rating: p.rating ?? 0,
               vendor: "ikea",
-            }));
+            });
+          }
 
-            // Apply price filters
-            if (input.minPrice !== undefined) products = products.filter((p) => p.price >= input.minPrice!);
-            if (input.maxPrice !== undefined) products = products.filter((p) => p.price <= input.maxPrice!);
-            if (input.sortBy === "price_asc") products.sort((a, b) => a.price - b.price);
-            else if (input.sortBy === "price_desc") products.sort((a, b) => b.price - a.price);
+          // Map Walmart
+          for (const p of walmartResults) {
+            allProducts.push({
+              id: `walmart-${p.id}`,
+              asin: p.id,
+              name: p.name,
+              price: p.price,
+              thumbnail: p.thumbnail,
+              category: "furniture",
+              url: p.url,
+              modelUrl: null,
+              dimensions: p.dimensions ?? estimateDims(p.name),
+              rating: p.rating ?? 0,
+              vendor: "walmart",
+            });
+          }
 
-            if (products.length > 0) {
-              return {
-                products: products.slice(0, perPage),
-                total: products.length,
-                page,
-                source: "ikea" as const,
-              };
+          // Map Target
+          for (const p of targetResults) {
+            allProducts.push({
+              id: `target-${p.id}`,
+              asin: p.id,
+              name: p.name,
+              price: p.price,
+              thumbnail: p.thumbnail,
+              category: "furniture",
+              url: p.url,
+              modelUrl: null,
+              dimensions: p.dimensions ?? estimateDims(p.name),
+              rating: p.rating ?? 0,
+              vendor: "target",
+            });
+          }
+
+          // Filter zero-price
+          allProducts = allProducts.filter((p) => p.price > 0);
+
+          // Apply price filters
+          if (input.minPrice !== undefined) allProducts = allProducts.filter((p) => p.price >= input.minPrice!);
+          if (input.maxPrice !== undefined) allProducts = allProducts.filter((p) => p.price <= input.maxPrice!);
+
+          // Sort
+          if (input.sortBy === "price_asc") allProducts.sort((a, b) => a.price - b.price);
+          else if (input.sortBy === "price_desc") allProducts.sort((a, b) => b.price - a.price);
+          else {
+            // Interleave results from different providers for variety
+            const interleaved: AmazonProduct[] = [];
+            const byVendor: Record<string, AmazonProduct[]> = {};
+            for (const p of allProducts) {
+              (byVendor[p.vendor] ??= []).push(p);
             }
+            const vendors = Object.keys(byVendor);
+            let i = 0;
+            while (interleaved.length < allProducts.length) {
+              for (const v of vendors) {
+                if (byVendor[v]![i]) interleaved.push(byVendor[v]![i]!);
+              }
+              i++;
+            }
+            allProducts = interleaved;
+          }
+
+          if (allProducts.length > 0) {
+            return {
+              products: allProducts.slice(0, perPage),
+              total: allProducts.length,
+              page,
+              source: "multi" as const,
+            };
           }
         } catch (err) {
           // Silent fallback to catalog

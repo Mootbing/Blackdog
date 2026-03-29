@@ -118,7 +118,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
               rel="noopener noreferrer"
               className="inline-flex items-center rounded-md border border-border dark:border-gray-700 px-2 text-[10px] text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
             >
-              {product.vendor === 'ikea' ? 'IKEA' : 'View'}
+              {product.vendor === 'ikea' ? 'IKEA' : product.vendor === 'walmart' ? 'Walmart' : product.vendor === 'target' ? 'Target' : 'View'}
             </a>
           )}
           <button
