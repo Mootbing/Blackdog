@@ -37,6 +37,7 @@ export interface PlacedObject {
   dimensions: { width: number; height: number; depth: number };
   color: string;
   modelUrl?: string | null;
+  thumbnail?: string;
   price: number;
 }
 
@@ -99,17 +100,29 @@ function GlbModel({ url, dimensions, onClick, selected }: {
   );
 }
 
-function FallbackBox({ dimensions, color, onClick, selected }: {
+function FallbackBox({ dimensions, color, thumbnail, onClick, selected }: {
   dimensions: { width: number; height: number; depth: number };
   color: string;
+  thumbnail?: string;
   onClick: (e: { stopPropagation: () => void }) => void;
   selected: boolean;
 }) {
   const { width, height, depth } = dimensions;
+  const texture = useMemo(() => {
+    if (!thumbnail) return null;
+    const tex = new THREE.TextureLoader().load(thumbnail);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, [thumbnail]);
+
   return (
     <mesh position={[0, height / 2, 0]} onClick={onClick} castShadow>
       <boxGeometry args={[width, height, depth]} />
-      <meshStandardMaterial color={color} transparent opacity={0.85} />
+      {texture ? (
+        <meshStandardMaterial map={texture} />
+      ) : (
+        <meshStandardMaterial color={color} transparent opacity={0.85} />
+      )}
       {selected && <Edges color="#facc15" lineWidth={3} />}
     </mesh>
   );
@@ -171,6 +184,7 @@ function PlacedItem({ obj, selected, onSelect, meshRefCallback }: {
     <FallbackBox
       dimensions={obj.dimensions}
       color={obj.color}
+      thumbnail={obj.thumbnail}
       onClick={handleClick}
       selected={selected}
     />

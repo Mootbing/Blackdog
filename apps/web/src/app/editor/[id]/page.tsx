@@ -49,9 +49,15 @@ export default function EditorPage({ params }: EditorPageProps) {
   const saveMutation = trpc.scene.save.useMutation();
 
   const handlePlaceProduct = useCallback((product: any) => {
-    const dims = product.dimensions ?? { width: 0.5, height: 0.5, depth: 0.5 };
+    const dims = product.dimensions ?? { width: 1, height: 1, depth: 1 };
     const x = (Math.random() - 0.5) * 6;
     const z = (Math.random() - 0.5) * 6;
+
+    // Use IKEA images directly, proxy Amazon images
+    let thumb = product.thumbnail ?? undefined;
+    if (thumb && thumb.includes('amazon.com')) {
+      thumb = `/api/img?url=${encodeURIComponent(thumb)}`;
+    }
 
     editorRef.current?.placeProduct({
       id: `placed-${product.id}-${Date.now()}`,
@@ -60,6 +66,7 @@ export default function EditorPage({ params }: EditorPageProps) {
       dimensions: dims,
       color: randomPastel(),
       modelUrl: product.modelUrl ?? null,
+      thumbnail: thumb,
       price: product.price ?? 0,
     });
   }, []);
