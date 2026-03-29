@@ -1,6 +1,6 @@
 import React from 'react';
-import { Badge, Button } from '@milkdog/ui';
-import type { FitCheckResult } from '@milkdog/types';
+import { Badge, Button } from '@blackdog/ui';
+import type { FitCheckResult } from '@blackdog/types';
 
 interface FitCheckPanelProps {
   results: FitCheckResult[];

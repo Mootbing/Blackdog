@@ -1,13 +1,13 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { Prisma } from "@milkdog/db";
-import { router, protectedProcedure } from "../trpc.js";
+import { Prisma } from "@blackdog/db";
+import { router, protectedProcedure } from "../trpc";
 import {
   createProjectSchema,
   updateProjectSchema,
   paginationSchema,
   idSchema,
-} from "@milkdog/validators";
+} from "@blackdog/validators";
 
 export const projectRouter = router({
   /**
@@ -28,7 +28,6 @@ export const projectRouter = router({
           name: true,
           description: true,
           thumbnail: true,
-          roomType: true,
           isPublic: true,
           budget: true,
           currency: true,
@@ -85,7 +84,6 @@ export const projectRouter = router({
           userId: ctx.session.user.id,
           name: input.name,
           description: input.description,
-          roomType: input.roomType,
           address: input.address,
           budget: input.budget,
           currency: input.currency,
@@ -194,7 +192,6 @@ export const projectRouter = router({
           userId: ctx.session.user.id,
           name: `${source.name} (copy)`,
           description: source.description,
-          roomType: source.roomType,
           address: source.address,
           latitude: source.latitude,
           longitude: source.longitude,

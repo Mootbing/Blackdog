@@ -1,7 +1,7 @@
 import { Worker, type Job } from "bullmq";
 import type { Redis } from "ioredis";
 
-import { prisma } from "@milkdog/db";
+import { prisma } from "@blackdog/db";
 
 // ---------------------------------------------------------------------------
 // Vendor availability check (stub)

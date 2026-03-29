@@ -1,4 +1,4 @@
-# Milkdog Roadmap
+# BlackDog Roadmap
 
 ## 12-Week Development Plan
 
@@ -271,5 +271,5 @@ These items are planned for after the initial 12-week build:
 - **Spatial audio preview:** Simulate how a room sounds with different floor/wall materials
 - **Smart home integration:** Place and preview smart devices (lights, speakers) with functional simulation
 - **White-label solution:** Embeddable room designer for retailer websites
-- **Interior designer marketplace:** Connect users with professional designers who use Milkdog
+- **Interior designer marketplace:** Connect users with professional designers who use BlackDog
 - **Social feed:** Public gallery of room designs with likes, comments, and "remix" (duplicate + edit)

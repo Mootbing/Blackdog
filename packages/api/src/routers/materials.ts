@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { router, publicProcedure } from "../trpc.js";
-import type { PaintPreset, FloorPreset, TextureSet } from "@milkdog/types";
+import { router, publicProcedure } from "../trpc";
+import type { PaintPreset, FloorPreset, TextureSet } from "@blackdog/types";
 
 /** Built-in paint preset data. */
 const PAINT_PRESETS: PaintPreset[] = [
@@ -54,7 +54,7 @@ const FLOOR_PRESETS: FloorPreset[] = [
   { id: "floor-laminate-grey", name: "Grey Laminate", type: "laminate", subtype: "grey-oak", thumbnail: "/textures/floors/laminate-grey-thumb.jpg", textureSetId: "ts-laminate-grey", realWorldScale: 1.2 },
 ];
 
-const S3_TEXTURE_BASE = process.env.S3_TEXTURE_BASE_URL ?? "https://milkdog-assets.s3.us-east-1.amazonaws.com/textures";
+const S3_TEXTURE_BASE = process.env.S3_TEXTURE_BASE_URL ?? "https://blackdog-assets.s3.us-east-1.amazonaws.com/textures";
 
 export const materialsRouter = router({
   /**

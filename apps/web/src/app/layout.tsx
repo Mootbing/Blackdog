@@ -10,11 +10,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Milkdog - Design Your Room in 3D",
+  title: "BlackDog - Design Your Room in 3D",
   description:
-    "Place real furniture in a 3D model of your room, preview in AR, and buy from retailers. Design your perfect space with Milkdog.",
+    "Place real furniture in a 3D model of your room, preview in AR, and buy from retailers. Design your perfect space with BlackDog.",
   openGraph: {
-    title: "Milkdog - Design Your Room in 3D",
+    title: "BlackDog - Design Your Room in 3D",
     description:
       "Place real furniture in a 3D model of your room, preview in AR, and buy from retailers.",
     type: "website",

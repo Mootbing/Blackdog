@@ -1,8 +1,8 @@
-# Milkdog Architecture
+# BlackDog Architecture
 
 ## Overview
 
-Milkdog is a full-stack web platform that converts apartment floorplans into accurate 3D rooms, lets users place purchasable furniture from retailers (IKEA, Amazon), previews in AR, and supports a reliable asset pipeline for 3D models. The system is built as a TypeScript monorepo with clear separation between frontend, backend, real-time collaboration, and background processing.
+BlackDog is a full-stack web platform that converts apartment floorplans into accurate 3D rooms, lets users place purchasable furniture from retailers (IKEA, Amazon), previews in AR, and supports a reliable asset pipeline for 3D models. The system is built as a TypeScript monorepo with clear separation between frontend, backend, real-time collaboration, and background processing.
 
 ## System Diagram
 

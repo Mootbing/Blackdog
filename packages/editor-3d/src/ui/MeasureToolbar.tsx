@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Button } from '@milkdog/ui';
+import { Button } from '@blackdog/ui';
 import { useEditorStore } from '../store/editorStore';
 
 export const MeasureToolbar: React.FC = React.memo(function MeasureToolbar() {

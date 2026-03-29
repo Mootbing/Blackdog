@@ -3,8 +3,8 @@ import type {
   VendorProduct,
   VendorPrice,
   VendorDelivery,
-} from "@milkdog/types";
-import { BaseVendorAdapter } from "./adapter.js";
+} from "@blackdog/types";
+import { BaseVendorAdapter } from "./adapter";
 
 /**
  * IKEA product data adapter stub.

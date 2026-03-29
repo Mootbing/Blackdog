@@ -1,7 +1,7 @@
 export {
   updateProfileSchema,
   type UpdateProfileInput,
-} from "./auth.js";
+} from "./auth";
 
 export {
   createProjectSchema,
@@ -10,7 +10,7 @@ export {
   type CreateProjectInput,
   type UpdateProjectInput,
   type GeocodeInput,
-} from "./project.js";
+} from "./project";
 
 export {
   saveSceneSchema,
@@ -23,7 +23,7 @@ export {
   type RollbackInput,
   type LoadSceneInput,
   type VersionHistoryInput,
-} from "./scene.js";
+} from "./scene";
 
 export {
   createProductSchema,
@@ -36,7 +36,7 @@ export {
   type ListProductsInput,
   type FindSimilarInput,
   type FindCheaperAlternativesInput,
-} from "./product.js";
+} from "./product";
 
 export {
   getUploadUrlSchema,
@@ -45,14 +45,14 @@ export {
   type GetUploadUrlInput,
   type ConfirmUploadInput,
   type UpdateMetadataInput,
-} from "./model.js";
+} from "./model";
 
 export {
   enqueueJobSchema,
   listJobsSchema,
   type EnqueueJobInput,
   type ListJobsInput,
-} from "./asset.js";
+} from "./asset";
 
 export {
   addToCartSchema,
@@ -67,26 +67,26 @@ export {
   type AddFromSceneInput,
   type CheckoutInput,
   type FitCheckInput,
-} from "./cart.js";
+} from "./cart";
 
 export {
   mapSkuSchema,
   type MapSkuInput,
-} from "./vendor.js";
+} from "./vendor";
 
 export {
   searchProductsSchema,
   suggestSchema,
   type SearchProductsInput,
   type SuggestInput,
-} from "./search.js";
+} from "./search";
 
 export {
   trackEventSchema,
   getShareStatsSchema,
   type TrackEventInput,
   type GetShareStatsInput,
-} from "./share.js";
+} from "./share";
 
 export {
   createSessionSchema,
@@ -95,7 +95,7 @@ export {
   type CreateSessionInput,
   type JoinSessionInput,
   type UpdateRoleInput,
-} from "./collab.js";
+} from "./collab";
 
 export {
   chatSchema,
@@ -104,11 +104,11 @@ export {
   type ChatInput,
   type GetHistoryInput,
   type ClearHistoryInput,
-} from "./assistant.js";
+} from "./assistant";
 
 export {
   paginationSchema,
   idSchema,
   type PaginationInput,
   type IdInput,
-} from "./common.js";
+} from "./common";

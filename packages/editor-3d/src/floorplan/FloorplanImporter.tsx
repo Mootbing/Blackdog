@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { nanoid } from 'nanoid';
-import type { SceneState, WallSegment, Room, Point2D } from '@milkdog/types';
-import { Button } from '@milkdog/ui';
+import type { SceneState, WallSegment, Room, Point2D } from '@blackdog/types';
+import { Button } from '@blackdog/ui';
 import { detectRooms } from './roomDetector';
 
 interface FloorplanImporterProps {

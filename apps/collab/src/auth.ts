@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { prisma } from "@milkdog/db";
+import { prisma } from "@blackdog/db";
 
 export interface AuthPayload {
   userId: string;

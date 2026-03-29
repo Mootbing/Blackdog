@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as Y from 'yjs';
-import type { SceneState } from '@milkdog/types';
+import type { SceneState } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { useCollab } from './CollabProvider';
 

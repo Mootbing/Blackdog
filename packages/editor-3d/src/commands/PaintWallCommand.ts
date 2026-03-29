@@ -1,4 +1,4 @@
-import type { Command, WallMaterial } from '@milkdog/types';
+import type { Command, WallMaterial } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 
 export class PaintWallCommand implements Command {

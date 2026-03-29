@@ -1,7 +1,7 @@
 import React, { useRef, useCallback, Suspense } from 'react';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
-import type { SceneObject } from '@milkdog/types';
+import type { SceneObject } from '@blackdog/types';
 
 interface FurnitureModelProps {
   sceneObject: SceneObject;

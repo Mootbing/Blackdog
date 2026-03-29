@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { Badge } from '@milkdog/ui';
-import type { DeliveryTimeline as DeliveryTimelineType } from '@milkdog/types';
+import { Badge } from '@blackdog/ui';
+import type { DeliveryTimeline as DeliveryTimelineType } from '@blackdog/types';
 
 interface DeliveryTimelineProps {
   timeline: DeliveryTimelineType;

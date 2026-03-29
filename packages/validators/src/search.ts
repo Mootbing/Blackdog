@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const searchProductsSchema = z.object({
-  query: z.string().min(1).max(500),
+  query: z.string().max(500).default(""),
   category: z.string().optional(),
   minPrice: z.number().optional(),
   maxPrice: z.number().optional(),

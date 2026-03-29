@@ -2,10 +2,10 @@ import "dotenv/config";
 
 import { Redis } from "ioredis";
 
-import { createAssetPipelineWorker } from "./processors/assetPipeline.js";
-import { createScanProcessorWorker } from "./processors/scanProcessor.js";
-import { createStockCheckerWorker } from "./processors/stockChecker.js";
-import { createOgImageWorker } from "./processors/ogImageRenderer.js";
+import { createAssetPipelineWorker } from "./processors/assetPipeline";
+import { createScanProcessorWorker } from "./processors/scanProcessor";
+import { createStockCheckerWorker } from "./processors/stockChecker";
+import { createOgImageWorker } from "./processors/ogImageRenderer";
 
 const REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:6379";
 

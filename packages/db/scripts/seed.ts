@@ -183,18 +183,18 @@ const PRODUCTS: SeedProduct[] = [
 ];
 
 async function main() {
-  console.log("Seeding Milkdog database...\n");
+  console.log("Seeding BlackDog database...\n");
 
   await prisma.$transaction(async (tx) => {
     // -----------------------------------------------------------------------
     // 1. Admin user
     // -----------------------------------------------------------------------
     const admin = await tx.user.upsert({
-      where: { email: "admin@milkdog.app" },
+      where: { email: "admin@blackdog.app" },
       update: {},
       create: {
-        email: "admin@milkdog.app",
-        name: "Milkdog Admin",
+        email: "admin@blackdog.app",
+        name: "BlackDog Admin",
         role: Role.ADMIN,
         emailVerified: new Date(),
       },
@@ -258,7 +258,7 @@ async function main() {
       const model = await tx.model3D.create({
         data: {
           productVariantId: firstVariantId,
-          fileUrl: `https://cdn.milkdog.app/models/${slug}.glb`,
+          fileUrl: `https://cdn.blackdog.app/models/${slug}.glb`,
           format: "glb",
           fileSize: 1_500_000 + i * 500_000,
           vertexCount: 12_000 + i * 4_000,

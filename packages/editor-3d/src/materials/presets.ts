@@ -1,4 +1,4 @@
-import type { PaintPreset, FloorPreset } from '@milkdog/types';
+import type { PaintPreset, FloorPreset } from '@blackdog/types';
 
 export const PAINT_PRESETS: PaintPreset[] = [
   // Neutrals

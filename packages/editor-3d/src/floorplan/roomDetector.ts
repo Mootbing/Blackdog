@@ -1,5 +1,5 @@
 import { nanoid } from 'nanoid';
-import type { WallSegment, Room, Point2D, RoomType } from '@milkdog/types';
+import type { WallSegment, Room, Point2D, RoomType } from '@blackdog/types';
 
 const ENDPOINT_TOLERANCE = 0.05; // 5cm tolerance for matching endpoints
 

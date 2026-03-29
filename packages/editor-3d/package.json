@@ -1,34 +1,36 @@
 {
-  "name": "@milkdog/editor-3d",
+  "name": "@blackdog/editor-3d",
   "version": "0.1.0",
   "private": true,
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf dist",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@milkdog/types": "workspace:*",
-    "@milkdog/ui": "workspace:*",
-    "@react-three/fiber": "^8.17.10",
-    "@react-three/drei": "^9.117.3",
-    "three": "^0.170.0",
-    "zustand": "^5.0.2",
-    "nanoid": "^5.0.9",
+    "@blackdog/types": "workspace:*",
+    "@blackdog/ui": "workspace:*",
+    "@react-three/drei": "^10.0.5",
+    "@react-three/fiber": "^9.0.4",
     "idb-keyval": "^6.2.1",
+    "nanoid": "^5.0.9",
     "suncalc": "^1.9.0",
+    "three": "^0.170.0",
+    "y-websocket": "^2.0.4",
     "yjs": "^13.6.20",
-    "y-websocket": "^2.0.4"
+    "zustand": "^5.0.2"
   },
   "peerDependencies": {
     "react": "^18 || ^19",
     "react-dom": "^18 || ^19"
   },
   "devDependencies": {
-    "@types/three": "^0.170.0",
     "@types/react": "^19.0.0",
     "@types/suncalc": "^1.9.2",
+    "@types/three": "^0.170.0",
     "typescript": "^5.7.2"
   }
 }

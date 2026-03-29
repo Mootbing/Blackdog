@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { PrismaClient } from "@milkdog/db";
+import type { PrismaClient } from "@blackdog/db";
 import Stripe from "stripe";
 
 const stripe = process.env.STRIPE_SECRET_KEY

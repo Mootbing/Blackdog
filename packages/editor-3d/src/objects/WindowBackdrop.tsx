@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { useLoader } from '@react-three/fiber';
-import type { Point3D } from '@milkdog/types';
+import type { Point3D } from '@blackdog/types';
 import { wallNormalToHeading } from '../utils/compassBearing';
 
 interface WindowBackdropProps {

@@ -19,7 +19,7 @@ const s3 = new S3Client({
     : {}),
 });
 
-const BUCKET = process.env.S3_BUCKET ?? "milkdog-assets";
+const BUCKET = process.env.S3_BUCKET ?? "blackdog-assets";
 
 /**
  * Download a file from S3 to a local path.

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
-import type { Room, Doorway, WindowOpening, Point2D } from '@milkdog/types';
+import type { Room, Doorway, WindowOpening, Point2D } from '@blackdog/types';
 
 interface RoomRendererProps {
   room: Room;

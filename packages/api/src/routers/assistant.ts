@@ -1,12 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { Prisma } from "@milkdog/db";
-import { router, protectedProcedure } from "../trpc.js";
-import { chatSchema, getHistorySchema, clearHistorySchema } from "@milkdog/validators";
-import { sendMessage } from "../lib/ai/aiClient.js";
-import { assistantTools } from "../lib/ai/tools.js";
-import { buildSystemPrompt } from "../lib/ai/systemPrompt.js";
-import type { RoomContext, SceneState, PlacedItemContext } from "@milkdog/types";
+import { Prisma } from "@blackdog/db";
+import { router, protectedProcedure } from "../trpc";
+import { chatSchema, getHistorySchema, clearHistorySchema } from "@blackdog/validators";
+import { sendMessage } from "../lib/ai/aiClient";
+import { assistantTools } from "../lib/ai/tools";
+import { buildSystemPrompt } from "../lib/ai/systemPrompt";
+import type { RoomContext, SceneState, PlacedItemContext } from "@blackdog/types";
 import type { MessageParam, ContentBlock, ToolUseBlock, TextBlock } from "@anthropic-ai/sdk/resources/messages";
 
 export const assistantRouter = router({
@@ -45,7 +45,7 @@ export const assistantRouter = router({
       const roomContext: RoomContext = {
         roomId: project.id,
         roomName: project.name,
-        roomType: project.roomType ?? "living_room",
+        roomType: "living_room",
         dimensions: {
           width: state?.rooms[0]
             ? Math.max(

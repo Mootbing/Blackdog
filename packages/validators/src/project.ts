@@ -3,7 +3,7 @@ import { z } from "zod";
 export const createProjectSchema = z.object({
   name: z.string().min(1).max(200),
   description: z.string().optional(),
-  roomType: z.string().optional(),
+
   address: z.string().optional(),
   budget: z.number().positive().optional(),
   currency: z.string().default("USD"),
@@ -14,7 +14,7 @@ export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 export const updateProjectSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   description: z.string().optional(),
-  roomType: z.string().optional(),
+
   address: z.string().optional(),
   budget: z.number().positive().optional(),
   currency: z.string().optional(),

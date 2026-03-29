@@ -8,7 +8,7 @@ import React, {
 } from 'react';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
-import type { AwarenessState } from '@milkdog/types';
+import type { AwarenessState } from '@blackdog/types';
 
 interface CollabContextValue {
   doc: Y.Doc;
@@ -55,7 +55,7 @@ export const CollabProvider: React.FC<CollabProviderProps> = function CollabProv
 
     const provider = new WebsocketProvider(
       serverUrl,
-      `milkdog-${projectId}`,
+      `blackdog-${projectId}`,
       doc,
       {
         params: { auth: authToken },

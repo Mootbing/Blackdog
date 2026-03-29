@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button } from "@milkdog/ui";
+import { Button } from "@blackdog/ui";
 
 const features = [
   {
@@ -89,7 +89,7 @@ export default function LandingPage() {
             </h2>
             <p className="mt-4 text-lg text-gray-600">
               From scanning your room to placing furniture and checking
-              delivery, Milkdog handles it all.
+              delivery, BlackDog handles it all.
             </p>
           </div>
           <div className="mx-auto mt-16 grid max-w-5xl grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
@@ -120,7 +120,7 @@ export default function LandingPage() {
             Ready to transform your space?
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-gray-600">
-            Join thousands of designers and homeowners who use Milkdog to plan
+            Join thousands of designers and homeowners who use BlackDog to plan
             their perfect room.
           </p>
           <Link href="/projects" className="mt-8 inline-block">

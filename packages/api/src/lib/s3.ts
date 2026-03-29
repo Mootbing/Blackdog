@@ -16,7 +16,7 @@ const s3 = new S3Client({
   },
 });
 
-const BUCKET = process.env.S3_BUCKET ?? "milkdog-assets";
+const BUCKET = process.env.S3_BUCKET ?? "blackdog-assets";
 
 /**
  * Generate a presigned URL for uploading an object to S3.

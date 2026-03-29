@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { canFitThroughDoorway, getOrientations, detailedFitCheck } from './fitCheck';
-import type { BoxDimensions } from '@milkdog/types';
+import type { BoxDimensions } from '@blackdog/types';
 
 describe('fitCheck', () => {
   describe('canFitThroughDoorway', () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isPointInPolygon, polygonArea } from './pointInPolygon';
-import type { Point2D } from '@milkdog/types';
+import type { Point2D } from '@blackdog/types';
 
 describe('pointInPolygon', () => {
   describe('isPointInPolygon', () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Spinner } from "@milkdog/ui";
+import { Spinner } from "@blackdog/ui";
 import { ItemInfoCard } from "./ItemInfoCard";
 
 interface SceneObject {

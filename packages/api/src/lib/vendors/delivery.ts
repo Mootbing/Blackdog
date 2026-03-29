@@ -1,5 +1,5 @@
-import type { DeliveryEstimate, DeliveryTimeline } from "@milkdog/types";
-import type { PrismaClient } from "@milkdog/db";
+import type { DeliveryEstimate, DeliveryTimeline } from "@blackdog/types";
+import type { PrismaClient } from "@blackdog/db";
 
 /**
  * Get delivery estimate for a single product variant by aggregating

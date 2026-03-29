@@ -1,4 +1,4 @@
-import type { RoomContext, PlacedItemContext } from '@milkdog/types';
+import type { RoomContext, PlacedItemContext } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { polygonArea } from '../utils/pointInPolygon';
 

@@ -1,14 +1,14 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { router, protectedProcedure, adminProcedure } from "../trpc.js";
+import { router, protectedProcedure, adminProcedure } from "../trpc";
 import {
   getUploadUrlSchema,
   confirmUploadSchema,
   updateMetadataSchema,
   idSchema,
   paginationSchema,
-} from "@milkdog/validators";
-import { getPresignedUploadUrl } from "../lib/s3.js";
+} from "@blackdog/validators";
+import { getPresignedUploadUrl } from "../lib/s3";
 import crypto from "node:crypto";
 
 export const modelRouter = router({
@@ -29,7 +29,7 @@ export const modelRouter = router({
       return {
         uploadUrl,
         key,
-        fileUrl: `https://${process.env.S3_BUCKET ?? "milkdog-assets"}.s3.${process.env.AWS_REGION ?? "us-east-1"}.amazonaws.com/${key}`,
+        fileUrl: `https://${process.env.S3_BUCKET ?? "blackdog-assets"}.s3.${process.env.AWS_REGION ?? "us-east-1"}.amazonaws.com/${key}`,
       };
     }),
 

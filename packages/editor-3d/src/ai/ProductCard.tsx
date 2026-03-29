@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { nanoid } from 'nanoid';
-import { Button, Badge } from '@milkdog/ui';
-import type { AIProductCard as AIProductCardData, SceneObject } from '@milkdog/types';
+import { Button, Badge } from '@blackdog/ui';
+import type { AIProductCard as AIProductCardData, SceneObject } from '@blackdog/types';
 import { useUndoStore } from '../store/undoStore';
 import { PlaceObjectCommand } from '../commands/PlaceObjectCommand';
 

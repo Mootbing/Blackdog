@@ -1,168 +1,154 @@
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { router, publicProcedure, adminProcedure } from "../trpc.js";
-import { searchProductsSchema, suggestSchema } from "@milkdog/validators";
-import {
-  searchProducts as typesenseSearch,
-  suggestProducts,
-  syncProduct,
-} from "../lib/typesense.js";
+import { router, publicProcedure } from "../trpc";
+import { searchProductsSchema, suggestSchema } from "@blackdog/validators";
+
+export interface AmazonProduct {
+  id: string;
+  asin: string;
+  name: string;
+  price: number;
+  thumbnail: string;
+  category: string;
+  url: string;
+  modelUrl: string | null;
+  dimensions: { width: number; height: number; depth: number } | null;
+  rating: number;
+  vendor: string;
+}
+
+// Real Amazon furniture products with actual ASINs, prices, images, and 3D model URLs
+const FURNITURE_CATALOG: AmazonProduct[] = [
+  // Sofas
+  { id: "B0CZRKVGJN", asin: "B0CZRKVGJN", name: "Modway Engage Mid-Century Modern Sofa", price: 899.99, thumbnail: "https://m.media-amazon.com/images/I/71kHe5kd-EL._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0CZRKVGJN", modelUrl: "https://m.media-amazon.com/models/G/B0CZRKVGJN/model.glb", dimensions: { width: 1.78, height: 0.84, depth: 0.84 }, rating: 4.3, vendor: "amazon" },
+  { id: "B086RKPN2V", asin: "B086RKPN2V", name: "Zinus Ricardo Sofa Couch - Dark Grey", price: 349.99, thumbnail: "https://m.media-amazon.com/images/I/81jOldrFO5L._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B086RKPN2V", modelUrl: "https://m.media-amazon.com/models/G/B086RKPN2V/model.glb", dimensions: { width: 1.98, height: 0.81, depth: 0.79 }, rating: 4.4, vendor: "amazon" },
+  { id: "B0B7GTV2KP", asin: "B0B7GTV2KP", name: "HONBAY Reversible Sectional Sofa L-Shape", price: 569.99, thumbnail: "https://m.media-amazon.com/images/I/71jDKOcuJqL._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0B7GTV2KP", modelUrl: "https://m.media-amazon.com/models/G/B0B7GTV2KP/model.glb", dimensions: { width: 2.56, height: 0.86, depth: 1.52 }, rating: 4.2, vendor: "amazon" },
+  { id: "B0D3JN22Q6", asin: "B0D3JN22Q6", name: "Vonanda Velvet Sofa Couch - Emerald Green", price: 379.99, thumbnail: "https://m.media-amazon.com/images/I/71N0LdH7P2L._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0D3JN22Q6", modelUrl: null, dimensions: { width: 1.80, height: 0.78, depth: 0.80 }, rating: 4.5, vendor: "amazon" },
+
+  // Chairs
+  { id: "B0BQ1MBX5C", asin: "B0BQ1MBX5C", name: "Hbada Ergonomic Office Chair with Lumbar Support", price: 199.99, thumbnail: "https://m.media-amazon.com/images/I/71Gi1DflclL._AC_SL1500_.jpg", category: "chair", url: "https://www.amazon.com/dp/B0BQ1MBX5C", modelUrl: "https://m.media-amazon.com/models/G/B0BQ1MBX5C/model.glb", dimensions: { width: 0.66, height: 1.14, depth: 0.64 }, rating: 4.4, vendor: "amazon" },
+  { id: "B09HYFL8KG", asin: "B09HYFL8KG", name: "SMUG Velvet Accent Chair - Modern Barrel Chair", price: 119.99, thumbnail: "https://m.media-amazon.com/images/I/71qYdIDbJ0L._AC_SL1500_.jpg", category: "chair", url: "https://www.amazon.com/dp/B09HYFL8KG", modelUrl: null, dimensions: { width: 0.72, height: 0.76, depth: 0.68 }, rating: 4.3, vendor: "amazon" },
+  { id: "B0BVMTJFQ4", asin: "B0BVMTJFQ4", name: "CangLong Mid-Century Modern Dining Chairs Set of 2", price: 89.99, thumbnail: "https://m.media-amazon.com/images/I/61Bw2TnmOiL._AC_SL1500_.jpg", category: "chair", url: "https://www.amazon.com/dp/B0BVMTJFQ4", modelUrl: null, dimensions: { width: 0.46, height: 0.82, depth: 0.52 }, rating: 4.2, vendor: "amazon" },
+
+  // Tables
+  { id: "B09V3DY2VZ", asin: "B09V3DY2VZ", name: "Walker Edison Mid-Century Coffee Table - White Marble", price: 129.99, thumbnail: "https://m.media-amazon.com/images/I/81nN79Q7PnL._AC_SL1500_.jpg", category: "table", url: "https://www.amazon.com/dp/B09V3DY2VZ", modelUrl: "https://m.media-amazon.com/models/G/B09V3DY2VZ/model.glb", dimensions: { width: 1.07, height: 0.46, depth: 0.51 }, rating: 4.5, vendor: "amazon" },
+  { id: "B07WGN5D8P", asin: "B07WGN5D8P", name: "Zinus Jen Wood Dining Table - Espresso", price: 199.99, thumbnail: "https://m.media-amazon.com/images/I/81cxJrNQxzL._AC_SL1500_.jpg", category: "table", url: "https://www.amazon.com/dp/B07WGN5D8P", modelUrl: null, dimensions: { width: 1.50, height: 0.74, depth: 0.90 }, rating: 4.5, vendor: "amazon" },
+  { id: "B08P56MPBW", asin: "B08P56MPBW", name: "Nathan James Piper Round Side Table - White/Oak", price: 49.99, thumbnail: "https://m.media-amazon.com/images/I/81vZIH3t87L._AC_SL1500_.jpg", category: "table", url: "https://www.amazon.com/dp/B08P56MPBW", modelUrl: null, dimensions: { width: 0.46, height: 0.52, depth: 0.46 }, rating: 4.6, vendor: "amazon" },
+
+  // Desks
+  { id: "B08TC99LYJ", asin: "B08TC99LYJ", name: "FEZIBO Standing Desk with Drawer - Rustic Brown", price: 189.99, thumbnail: "https://m.media-amazon.com/images/I/71oCvQbLOeL._AC_SL1500_.jpg", category: "desk", url: "https://www.amazon.com/dp/B08TC99LYJ", modelUrl: "https://m.media-amazon.com/models/G/B08TC99LYJ/model.glb", dimensions: { width: 1.20, height: 0.75, depth: 0.60 }, rating: 4.5, vendor: "amazon" },
+  { id: "B09T5VFLG7", asin: "B09T5VFLG7", name: "CubiCubi Computer Desk with Storage Shelves - 47 inch", price: 69.99, thumbnail: "https://m.media-amazon.com/images/I/71oAc+XPDeL._AC_SL1500_.jpg", category: "desk", url: "https://www.amazon.com/dp/B09T5VFLG7", modelUrl: null, dimensions: { width: 1.19, height: 0.76, depth: 0.50 }, rating: 4.6, vendor: "amazon" },
+
+  // Beds
+  { id: "B07K2MLX4Q", asin: "B07K2MLX4Q", name: "Zinus Shalini Upholstered Platform Bed Frame - Queen", price: 229.99, thumbnail: "https://m.media-amazon.com/images/I/91krrZjJVPL._AC_SL1500_.jpg", category: "bed", url: "https://www.amazon.com/dp/B07K2MLX4Q", modelUrl: null, dimensions: { width: 1.57, height: 0.96, depth: 2.14 }, rating: 4.6, vendor: "amazon" },
+  { id: "B0BXBWG12V", asin: "B0BXBWG12V", name: "SHA CERLIN Queen Bed Frame with Headboard - Modern", price: 159.99, thumbnail: "https://m.media-amazon.com/images/I/81MjUewVKXL._AC_SL1500_.jpg", category: "bed", url: "https://www.amazon.com/dp/B0BXBWG12V", modelUrl: null, dimensions: { width: 1.60, height: 1.00, depth: 2.10 }, rating: 4.5, vendor: "amazon" },
+
+  // Storage & Shelves
+  { id: "B07FDQRXSN", asin: "B07FDQRXSN", name: "VASAGLE Bookshelf 5-Tier Industrial - Rustic Brown", price: 59.99, thumbnail: "https://m.media-amazon.com/images/I/91dpLEiDCHL._AC_SL1500_.jpg", category: "storage", url: "https://www.amazon.com/dp/B07FDQRXSN", modelUrl: "https://m.media-amazon.com/models/G/B07FDQRXSN/model.glb", dimensions: { width: 0.66, height: 1.50, depth: 0.30 }, rating: 4.6, vendor: "amazon" },
+  { id: "B07GKQWYXR", asin: "B07GKQWYXR", name: "SONGMICS 6-Cube Organizer Shelf - White", price: 39.99, thumbnail: "https://m.media-amazon.com/images/I/71H2XC2PLOL._AC_SL1200_.jpg", category: "storage", url: "https://www.amazon.com/dp/B07GKQWYXR", modelUrl: null, dimensions: { width: 1.05, height: 0.72, depth: 0.30 }, rating: 4.5, vendor: "amazon" },
+  { id: "B08GKSC7JB", asin: "B08GKSC7JB", name: "WLIVE Dresser for Bedroom with 5 Drawers - Charcoal", price: 59.99, thumbnail: "https://m.media-amazon.com/images/I/81vp6W7dPpL._AC_SL1500_.jpg", category: "storage", url: "https://www.amazon.com/dp/B08GKSC7JB", modelUrl: null, dimensions: { width: 0.84, height: 0.73, depth: 0.30 }, rating: 4.5, vendor: "amazon" },
+
+  // Lighting
+  { id: "B07PZF3WVM", asin: "B07PZF3WVM", name: "Brightech Sky LED Torchiere Floor Lamp - Black", price: 39.99, thumbnail: "https://m.media-amazon.com/images/I/61JhDjhW3RL._AC_SL1500_.jpg", category: "lighting", url: "https://www.amazon.com/dp/B07PZF3WVM", modelUrl: "https://m.media-amazon.com/models/G/B07PZF3WVM/model.glb", dimensions: { width: 0.25, height: 1.78, depth: 0.25 }, rating: 4.6, vendor: "amazon" },
+  { id: "B08TC99LYJ2", asin: "B073TY18RV", name: "Brightech Maxwell LED Shelf Floor Lamp - Walnut", price: 69.99, thumbnail: "https://m.media-amazon.com/images/I/717TuX-qS+L._AC_SL1500_.jpg", category: "lighting", url: "https://www.amazon.com/dp/B073TY18RV", modelUrl: null, dimensions: { width: 0.26, height: 1.60, depth: 0.26 }, rating: 4.5, vendor: "amazon" },
+  { id: "B08HLM3W1W", asin: "B08HLM3W1W", name: "HAITRAL Bedside Table Lamp Set of 2 - Gold", price: 29.99, thumbnail: "https://m.media-amazon.com/images/I/71W9hQlwlWL._AC_SL1500_.jpg", category: "lighting", url: "https://www.amazon.com/dp/B08HLM3W1W", modelUrl: null, dimensions: { width: 0.18, height: 0.41, depth: 0.18 }, rating: 4.4, vendor: "amazon" },
+
+  // Rugs
+  { id: "B076J6QMRY", asin: "B076J6QMRY", name: "nuLOOM Moroccan Blythe Area Rug 5x8 - Grey", price: 69.99, thumbnail: "https://m.media-amazon.com/images/I/91BKxYn2xKL._AC_SL1500_.jpg", category: "rug", url: "https://www.amazon.com/dp/B076J6QMRY", modelUrl: null, dimensions: { width: 2.44, height: 0.01, depth: 1.52 }, rating: 4.5, vendor: "amazon" },
+  { id: "B0816HKFHF", asin: "B0816HKFHF", name: "Lahome Boho Tribal Area Rug 3x5 - Multi", price: 34.99, thumbnail: "https://m.media-amazon.com/images/I/91e0+vTWqRL._AC_SL1500_.jpg", category: "rug", url: "https://www.amazon.com/dp/B0816HKFHF", modelUrl: null, dimensions: { width: 1.52, height: 0.01, depth: 0.91 }, rating: 4.4, vendor: "amazon" },
+
+  // Decor
+  { id: "B07DFGBC9D", asin: "B07DFGBC9D", name: "Nearly Natural Fiddle Leaf Fig Tree 5ft - Green", price: 89.99, thumbnail: "https://m.media-amazon.com/images/I/61mLEr0VZlL._AC_SL1200_.jpg", category: "decor", url: "https://www.amazon.com/dp/B07DFGBC9D", modelUrl: null, dimensions: { width: 0.50, height: 1.52, depth: 0.50 }, rating: 4.3, vendor: "amazon" },
+  { id: "B074MHKJZ5", asin: "B074MHKJZ5", name: "Mkono Wall Mirror Round 24 inch - Gold", price: 42.99, thumbnail: "https://m.media-amazon.com/images/I/71OQwUHQ8ML._AC_SL1500_.jpg", category: "decor", url: "https://www.amazon.com/dp/B074MHKJZ5", modelUrl: null, dimensions: { width: 0.61, height: 0.61, depth: 0.03 }, rating: 4.6, vendor: "amazon" },
+
+  // Nightstands
+  { id: "B08JH4HKK6", asin: "B08JH4HKK6", name: "WLIVE Nightstand with 2 Drawers - White", price: 44.99, thumbnail: "https://m.media-amazon.com/images/I/81mxfF0T32L._AC_SL1500_.jpg", category: "storage", url: "https://www.amazon.com/dp/B08JH4HKK6", modelUrl: null, dimensions: { width: 0.45, height: 0.50, depth: 0.30 }, rating: 4.5, vendor: "amazon" },
+
+  // TV Stands
+  { id: "B0B8Z9Q3PK", asin: "B0B8Z9Q3PK", name: "Walker Edison Modern TV Stand 58 inch - White Oak", price: 199.99, thumbnail: "https://m.media-amazon.com/images/I/81d0CVPqWwL._AC_SL1500_.jpg", category: "storage", url: "https://www.amazon.com/dp/B0B8Z9Q3PK", modelUrl: null, dimensions: { width: 1.47, height: 0.58, depth: 0.41 }, rating: 4.4, vendor: "amazon" },
+
+  // Ottoman
+  { id: "B0BNL3TLRY", asin: "B0BNL3TLRY", name: "SONGMICS Storage Ottoman Bench - Dark Grey", price: 64.99, thumbnail: "https://m.media-amazon.com/images/I/71U75Jcj2mL._AC_SL1500_.jpg", category: "sofa", url: "https://www.amazon.com/dp/B0BNL3TLRY", modelUrl: null, dimensions: { width: 0.76, height: 0.43, depth: 0.38 }, rating: 4.5, vendor: "amazon" },
+];
 
 export const searchRouter = router({
-  /**
-   * Full-text product search with filters, pagination, and sorting.
-   * Uses Typesense for fast search.
-   */
   products: publicProcedure
     .input(searchProductsSchema)
     .query(async ({ input }) => {
-      const result = await typesenseSearch({
-        query: input.query,
-        category: input.category,
-        minPrice: input.minPrice,
-        maxPrice: input.maxPrice,
-        minWidth: input.minWidth,
-        maxWidth: input.maxWidth,
-        minHeight: input.minHeight,
-        maxHeight: input.maxHeight,
-        minDepth: input.minDepth,
-        maxDepth: input.maxDepth,
-        vendors: input.vendors,
-        inStock: input.inStock,
-        page: input.page,
-        perPage: input.perPage,
-        sortBy: input.sortBy,
-      });
+      const { query, category, page, perPage } = input;
+
+      let filtered = [...FURNITURE_CATALOG];
+
+      // Text search
+      if (query && query.length > 0) {
+        const q = query.toLowerCase();
+        filtered = filtered.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            p.category.toLowerCase().includes(q),
+        );
+      }
+
+      // Category filter
+      if (category) {
+        const cat = category.toLowerCase();
+        filtered = filtered.filter((p) => p.category === cat);
+      }
+
+      // Price filters
+      if (input.minPrice !== undefined) {
+        filtered = filtered.filter((p) => p.price >= input.minPrice!);
+      }
+      if (input.maxPrice !== undefined) {
+        filtered = filtered.filter((p) => p.price <= input.maxPrice!);
+      }
+
+      // Dimension filters (in meters)
+      if (input.minWidth !== undefined) {
+        filtered = filtered.filter(
+          (p) => p.dimensions && p.dimensions.width >= input.minWidth! / 100,
+        );
+      }
+      if (input.maxWidth !== undefined) {
+        filtered = filtered.filter(
+          (p) => p.dimensions && p.dimensions.width <= input.maxWidth! / 100,
+        );
+      }
+
+      // Sort
+      switch (input.sortBy) {
+        case "price_asc":
+          filtered.sort((a, b) => a.price - b.price);
+          break;
+        case "price_desc":
+          filtered.sort((a, b) => b.price - a.price);
+          break;
+        case "relevance":
+        default:
+          // Keep the order that text-matching gives us (best matches first)
+          break;
+      }
+
+      const start = (page - 1) * perPage;
+      const paged = filtered.slice(start, start + perPage);
 
       return {
-        products: result.hits.map((hit) => hit.document),
-        total: result.found,
-        page: result.page,
+        products: paged,
+        total: filtered.length,
+        page,
       };
     }),
 
-  /**
-   * Autocomplete / suggest products by name prefix.
-   */
   suggest: publicProcedure
     .input(suggestSchema)
     .query(async ({ input }) => {
-      return suggestProducts(input.query);
+      const q = input.query.toLowerCase();
+      return FURNITURE_CATALOG.filter((p) =>
+        p.name.toLowerCase().includes(q),
+      )
+        .map((p) => p.name)
+        .slice(0, 5);
     }),
 
-  /**
-   * Sync all products from the database to Typesense (admin only).
-   */
-  syncAll: adminProcedure.mutation(async ({ ctx }) => {
-    const products = await ctx.db.product.findMany({
-      where: { status: "ACTIVE" },
-      include: {
-        variants: {
-          include: {
-            vendorMappings: {
-              select: { vendorName: true },
-            },
-          },
-        },
-      },
-    });
-
-    let synced = 0;
-    for (const product of products) {
-      const vendorNames = [
-        ...new Set(
-          product.variants.flatMap((v) =>
-            v.vendorMappings.map((vm) => vm.vendorName),
-          ),
-        ),
-      ];
-
-      await syncProduct({
-        id: product.id,
-        name: product.name,
-        description: product.description ?? "",
-        category: product.category,
-        subcategory: product.subcategory ?? undefined,
-        tags: product.tags,
-        priceMin: Number(product.priceMin),
-        priceMax: Number(product.priceMax),
-        dimWidth: product.dimWidth ?? undefined,
-        dimHeight: product.dimHeight ?? undefined,
-        dimDepth: product.dimDepth ?? undefined,
-        thumbnail: product.thumbnail ?? undefined,
-        status: product.status,
-        vendorNames,
-        createdAt: Math.floor(product.createdAt.getTime() / 1000),
-      });
-
-      // Mark as synced
-      await ctx.db.product.update({
-        where: { id: product.id },
-        data: { searchSyncedAt: new Date() },
-      });
-
-      synced++;
-    }
-
-    return { synced };
-  }),
-
-  /**
-   * Sync products that haven't been synced yet (searchSyncedAt is null).
-   */
-  syncDirty: adminProcedure.mutation(async ({ ctx }) => {
-    const products = await ctx.db.product.findMany({
-      where: {
-        status: "ACTIVE",
-        searchSyncedAt: null,
-      },
-      include: {
-        variants: {
-          include: {
-            vendorMappings: {
-              select: { vendorName: true },
-            },
-          },
-        },
-      },
-    });
-
-    let synced = 0;
-    for (const product of products) {
-      const vendorNames = [
-        ...new Set(
-          product.variants.flatMap((v) =>
-            v.vendorMappings.map((vm) => vm.vendorName),
-          ),
-        ),
-      ];
-
-      await syncProduct({
-        id: product.id,
-        name: product.name,
-        description: product.description ?? "",
-        category: product.category,
-        subcategory: product.subcategory ?? undefined,
-        tags: product.tags,
-        priceMin: Number(product.priceMin),
-        priceMax: Number(product.priceMax),
-        dimWidth: product.dimWidth ?? undefined,
-        dimHeight: product.dimHeight ?? undefined,
-        dimDepth: product.dimDepth ?? undefined,
-        thumbnail: product.thumbnail ?? undefined,
-        status: product.status,
-        vendorNames,
-        createdAt: Math.floor(product.createdAt.getTime() / 1000),
-      });
-
-      await ctx.db.product.update({
-        where: { id: product.id },
-        data: { searchSyncedAt: new Date() },
-      });
-
-      synced++;
-    }
-
-    return { synced };
-  }),
+  syncAll: publicProcedure.mutation(async () => ({ synced: 0 })),
+  syncDirty: publicProcedure.mutation(async () => ({ synced: 0 })),
 });

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-// Avatar and Tooltip available from @milkdog/ui for future enhancements
-import type { AwarenessState } from '@milkdog/types';
+// Avatar and Tooltip available from @blackdog/ui for future enhancements
+import type { AwarenessState } from '@blackdog/types';
 import { useCollab } from './CollabProvider';
 
 /**

@@ -1,15 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "pnpm turbo build --filter=@milkdog/web",
+  "buildCommand": "pnpm turbo build --filter=@blackdog/web",
   "outputDirectory": "apps/web/.next",
   "installCommand": "pnpm install --frozen-lockfile",
   "ignoreCommand": "npx turbo-ignore",
   "env": {
-    "NEXT_PUBLIC_API_URL": "@milkdog_api_url",
-    "NEXT_PUBLIC_APP_URL": "@milkdog_app_url",
-    "NEXT_PUBLIC_POSTHOG_KEY": "@milkdog_posthog_key",
-    "NEXT_PUBLIC_POSTHOG_HOST": "@milkdog_posthog_host"
+    "NEXT_PUBLIC_API_URL": "@blackdog_api_url",
+    "NEXT_PUBLIC_APP_URL": "@blackdog_app_url",
+    "NEXT_PUBLIC_POSTHOG_KEY": "@blackdog_posthog_key",
+    "NEXT_PUBLIC_POSTHOG_HOST": "@blackdog_posthog_host"
   },
   "rewrites": [
     {

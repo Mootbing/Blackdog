@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Command } from '@milkdog/types';
+import type { Command } from '@blackdog/types';
 
 export interface UndoState {
   undoStack: Command[];

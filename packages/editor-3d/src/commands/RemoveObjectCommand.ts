@@ -1,4 +1,4 @@
-import type { Command, SceneObject } from '@milkdog/types';
+import type { Command, SceneObject } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 
 export class RemoveObjectCommand implements Command {

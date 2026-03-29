@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Button } from "@milkdog/ui";
+import { Button } from "@blackdog/ui";
 
 interface ARPreviewProps {
   glbUrl: string;

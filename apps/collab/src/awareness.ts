@@ -1,5 +1,5 @@
-import type { AwarenessState } from "@milkdog/types";
-import type { Point3D } from "@milkdog/types";
+import type { AwarenessState } from "@blackdog/types";
+import type { Point3D } from "@blackdog/types";
 
 // 12 distinct colors for assigning cursor colors to participants.
 // Chosen for high contrast against typical 3D scene backgrounds and

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Button } from '@milkdog/ui';
+import { Button } from '@blackdog/ui';
 import { useEditorStore } from '../store/editorStore';
 import { useUndoStore } from '../store/undoStore';
 import { RemoveObjectCommand } from '../commands/RemoveObjectCommand';

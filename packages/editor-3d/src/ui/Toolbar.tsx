@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Button } from '@milkdog/ui';
+import { Button } from '@blackdog/ui';
 import { useEditorStore } from '../store/editorStore';
 import { useUndoStore } from '../store/undoStore';
 import { TimeOfDayScrubber } from './TimeOfDayScrubber';
@@ -25,8 +25,8 @@ export const Toolbar: React.FC<ToolbarProps> = React.memo(function Toolbar({
   const setTransformMode = useEditorStore((s) => s.setTransformMode);
   const setActiveTool = useEditorStore((s) => s.setActiveTool);
 
-  const canUndo = useUndoStore((s) => s.canUndo());
-  const canRedo = useUndoStore((s) => s.canRedo());
+  const canUndo = useUndoStore((s) => s.undoStack.length > 0);
+  const canRedo = useUndoStore((s) => s.redoStack.length > 0);
   const undo = useUndoStore((s) => s.undo);
   const redo = useUndoStore((s) => s.redo);
 

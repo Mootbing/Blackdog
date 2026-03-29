@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { Button, Spinner } from "@milkdog/ui";
+import { Button, Spinner } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 import { CartItemRow } from "@/components/cart/CartItemRow";
 import { DeliveryOverview } from "@/components/cart/DeliveryOverview";

@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useSession, signIn, signOut } from "next-auth/react";
-import { Button, Avatar } from "@milkdog/ui";
+import { Button, Avatar } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 
 export function Navbar() {
@@ -30,7 +30,7 @@ export function Navbar() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2">
-          <span className="text-2xl font-bold text-primary">Milkdog</span>
+          <span className="text-2xl font-bold text-primary">BlackDog</span>
         </Link>
 
         {/* Navigation Links */}

@@ -1,15 +1,15 @@
-# Milkdog - Implementation Plan
+# BlackDog - Implementation Plan
 
 ## Context
 
-Build a production-ready web platform ("Milkdog") that converts apartment floorplans into accurate 3D rooms, lets users place purchasable furniture from retailers (IKEA, Amazon), previews in AR, and supports a reliable asset pipeline for 3D models. The repo at `/root/Milkdog` is currently empty. This plan covers the full monorepo scaffold, all backend/frontend/worker services, database schema, asset pipeline, commerce layer, tests, deployment, and a 12-week roadmap.
+Build a production-ready web platform ("BlackDog") that converts apartment floorplans into accurate 3D rooms, lets users place purchasable furniture from retailers (IKEA, Amazon), previews in AR, and supports a reliable asset pipeline for 3D models. The repo at `/root/BlackDog` is currently empty. This plan covers the full monorepo scaffold, all backend/frontend/worker services, database schema, asset pipeline, commerce layer, tests, deployment, and a 12-week roadmap.
 
 ---
 
 ## 1. Monorepo Structure
 
 ```
-/root/Milkdog/
+/root/BlackDog/
 ├── pnpm-workspace.yaml
 ├── package.json
 ├── turbo.json
@@ -377,7 +377,7 @@ Skip the floorplan entirely — users with iPhone Pro (or iPad Pro) can scan the
 - **Supported scan apps:**
   - Polycam, 3d Scanner App, Scaniverse, RoomPlan (Apple's native API) — all export to common formats
   - We accept: USDZ, OBJ, PLY, FBX, glTF uploads from these apps
-  - Recommended flow: scan with Polycam/RoomPlan → export as USDZ → upload to Milkdog
+  - Recommended flow: scan with Polycam/RoomPlan → export as USDZ → upload to BlackDog
 - **Import pipeline:**
   - Upload scan file via the same model upload flow (presigned S3 URL)
   - BullMQ job processes the scan:
@@ -410,7 +410,7 @@ Skip the floorplan entirely — users with iPhone Pro (or iPad Pro) can scan the
 Public URLs that let anyone view a room design in 3D, orbit around, click items to see prices, and one-click add everything to cart. This is the viral growth loop.
 
 - **Share flow:**
-  1. User clicks "Share" in the editor → generates a unique short URL (e.g., `milkdog.app/r/abc123`)
+  1. User clicks "Share" in the editor → generates a unique short URL (e.g., `blackdog.app/r/abc123`)
   2. URL links to a read-only 3D viewer (no editing controls, just orbit + click)
   3. Viewer loads the scene with all furniture models, materials, lighting, window backdrops
   4. Each furniture item is clickable → popup shows: product name, price, vendor, dimensions, "View on [vendor]" affiliate link, "Add to cart" button
@@ -429,7 +429,7 @@ Public URLs that let anyone view a room design in 3D, orbit around, click items 
   - Social meta tags (Open Graph): room thumbnail, title, total price — looks good when shared on social media
 - **SEO / social sharing:**
   - Server-side render the OG image: snapshot the 3D scene to a static image during share creation (BullMQ job renders a Blender snapshot or uses headless Three.js with `toDataURL`)
-  - OG tags: `og:title="Living Room by @username — $4,237 on Milkdog"`, `og:image=<snapshot URL>`
+  - OG tags: `og:title="Living Room by @username — $4,237 on BlackDog"`, `og:image=<snapshot URL>`
   - Twitter card support
 - **Analytics:**
   - Track per shared link: views, unique visitors, items clicked, carts created, checkouts completed
@@ -654,7 +654,7 @@ Multiple people can edit the same room simultaneously via a live share URL. Curs
   - Persistence: Yjs doc state is periodically snapshotted to the Scene record in Postgres (replaces the plain JSON blob)
   - Offline support: Yjs handles offline edits and merges them when reconnected
 - **Connection flow:**
-  1. Project owner clicks "Invite collaborators" → gets a live session URL: `milkdog.app/edit/[projectId]?session=[sessionToken]`
+  1. Project owner clicks "Invite collaborators" → gets a live session URL: `blackdog.app/edit/[projectId]?session=[sessionToken]`
   2. Anyone with the URL joins the session — no account required for viewing, account required for editing
   3. On connect, client syncs the full Yjs doc state from the WebSocket server
   4. All subsequent edits are broadcast as Yjs updates (tiny binary diffs, not full state)
@@ -726,7 +726,7 @@ Multiple people can edit the same room simultaneously via a live share URL. Curs
 - **Infrastructure:**
   - Hocuspocus server deployed as a separate service: `apps/collab/`
   - Needs sticky sessions or Redis pub/sub for multi-instance
-  - WebSocket endpoint: `wss://collab.milkdog.app/[projectId]`
+  - WebSocket endpoint: `wss://collab.blackdog.app/[projectId]`
   - Health check: WebSocket ping/pong + HTTP `/health` endpoint
 - **Key files:**
   - `apps/collab/src/index.ts` — Hocuspocus server entry point

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import type { WindowOpening } from '@milkdog/types';
+import type { WindowOpening } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { getSunPosition, sunPositionToCartesian } from './sunCalc';
 

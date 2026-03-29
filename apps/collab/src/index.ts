@@ -4,14 +4,14 @@ import http from "node:http";
 import { Server } from "@hocuspocus/server";
 import { Database } from "@hocuspocus/extension-database";
 import * as Y from "yjs";
-import { prisma } from "@milkdog/db";
-import { verifyToken, type AuthPayload } from "./auth.js";
+import { prisma } from "@blackdog/db";
+import { verifyToken, type AuthPayload } from "./auth";
 import {
   loadDocument,
   saveDocument,
   flushPendingSaves,
-} from "./persistence.js";
-import { getParticipantColor } from "./awareness.js";
+} from "./persistence";
+import { getParticipantColor } from "./awareness";
 
 // ---------------------------------------------------------------------------
 // Configuration

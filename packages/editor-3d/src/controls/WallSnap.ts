@@ -1,4 +1,4 @@
-import type { Point2D, Point3D, WallSegment } from '@milkdog/types';
+import type { Point2D, Point3D, WallSegment } from '@blackdog/types';
 
 const DEFAULT_SNAP_DISTANCE = 0.1; // meters
 

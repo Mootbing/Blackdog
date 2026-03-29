@@ -4,11 +4,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { prisma } from "@milkdog/db";
+import { prisma } from "@blackdog/db";
 
-import { runBlenderScript } from "../lib/blenderRunner.js";
-import { downloadFile, uploadFile } from "../lib/s3.js";
-import type { AssetPipelineJobData } from "../queues.js";
+import { runBlenderScript } from "../lib/blenderRunner";
+import { downloadFile, uploadFile } from "../lib/s3";
+import type { AssetPipelineJobData } from "../queues";
 
 // Paths to Blender pipeline scripts (mounted in container or local dev)
 const SCRIPTS_DIR = process.env.BLENDER_SCRIPTS_DIR ?? "/app/scripts/blender";
@@ -54,7 +54,7 @@ async function processAssetPipeline(job: Job<AssetPipelineJobData>) {
     });
 
     // Create a temp working directory
-    workDir = await mkdtemp(join(tmpdir(), "milkdog-asset-"));
+    workDir = await mkdtemp(join(tmpdir(), "blackdog-asset-"));
     const inputPath = join(workDir, "input.glb");
 
     // Step 1: Download model from S3 staging

@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 
-import { prisma } from "@milkdog/db";
+import { prisma } from "@blackdog/db";
 
-import { uploadFile } from "../lib/s3.js";
-import type { OgImageJobData } from "../queues.js";
+import { uploadFile } from "../lib/s3";
+import type { OgImageJobData } from "../queues";
 
 // ---------------------------------------------------------------------------
 // OG image dimensions (Open Graph standard)
@@ -66,13 +66,13 @@ async function renderOgImage(
             font-family="system-ui, -apple-system, sans-serif"
             font-size="24" fill="rgba(255,255,255,0.6)"
             text-anchor="middle" dominant-baseline="middle">
-        Milkdog — 3D Room Design
+        BlackDog — 3D Room Design
       </text>
       <text x="${OG_WIDTH / 2}" y="${OG_HEIGHT - 60}"
             font-family="system-ui, -apple-system, sans-serif"
             font-size="16" fill="rgba(255,255,255,0.3)"
             text-anchor="middle" dominant-baseline="middle">
-        milkdog.app
+        blackdog.app
       </text>
     </svg>
   `);
@@ -113,7 +113,7 @@ async function processOgImage(job: Job<OgImageJobData>) {
     await job.updateProgress(20);
 
     // Create temp directory for rendering
-    workDir = await mkdtemp(join(tmpdir(), "milkdog-og-"));
+    workDir = await mkdtemp(join(tmpdir(), "blackdog-og-"));
     const outputPath = join(workDir, "og.png");
 
     // Render the OG image

@@ -2,9 +2,9 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: milkdog
-      POSTGRES_PASSWORD: milkdog
-      POSTGRES_DB: milkdog
+      POSTGRES_USER: blackdog
+      POSTGRES_PASSWORD: blackdog
+      POSTGRES_DB: blackdog
     ports:
       - "5432:5432"
     volumes:
@@ -17,7 +17,7 @@ services:
 
   typesense:
     image: typesense/typesense:27.1
-    command: --data-dir /data --api-key milkdog-typesense-key --enable-cors
+    command: --data-dir /data --api-key blackdog-typesense-key --enable-cors
     ports:
       - "8108:8108"
     volumes:
@@ -43,8 +43,8 @@ services:
       /bin/sh -c "
       sleep 3;
       mc alias set local http://minio:9000 minioadmin minioadmin;
-      mc mb local/milkdog-assets --ignore-existing;
-      mc anonymous set download local/milkdog-assets;
+      mc mb local/blackdog-assets --ignore-existing;
+      mc anonymous set download local/blackdog-assets;
       exit 0;
       "
 

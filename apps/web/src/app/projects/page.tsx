@@ -1,27 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Button, Spinner } from "@milkdog/ui";
+import { Button, Spinner } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 import { ProjectCard } from "@/components/project/ProjectCard";
 
 export default function ProjectsPage() {
   const { status } = useSession();
 
-  const {
-    data,
-    isLoading,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = trpc.project.list.useInfiniteQuery(
-    { limit: 12 },
-    {
-      enabled: status === "authenticated",
-      getNextPageParam: (lastPage) => lastPage.nextCursor,
-    },
+  const { data, isLoading } = trpc.project.list.useQuery(
+    { limit: 50 },
+    { enabled: status === "authenticated" },
   );
 
   if (status === "loading") {
@@ -43,17 +33,14 @@ export default function ProjectsPage() {
     );
   }
 
-  const projects = data?.pages.flatMap((page) => page.items) ?? [];
+  const projects = data?.items ?? [];
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Projects</h1>
-          <p className="mt-1 text-sm text-gray-600">
-            Your room design projects
-          </p>
+          <p className="mt-1 text-sm text-gray-600">Your room design projects</p>
         </div>
         <Link href="/projects/new">
           <Button>
@@ -65,7 +52,6 @@ export default function ProjectsPage() {
         </Link>
       </div>
 
-      {/* Project Grid */}
       {isLoading ? (
         <div className="mt-12 flex items-center justify-center">
           <Spinner size="lg" />
@@ -84,28 +70,11 @@ export default function ProjectsPage() {
           </Link>
         </div>
       ) : (
-        <>
-          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </div>
-
-          {hasNextPage && (
-            <div className="mt-8 flex justify-center">
-              <Button
-                variant="outline"
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-              >
-                {isFetchingNextPage ? (
-                  <Spinner size="sm" className="mr-2" />
-                ) : null}
-                Load More
-              </Button>
-            </div>
-          )}
-        </>
+        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {projects.map((project) => (
+            <ProjectCard key={project.id} project={project} />
+          ))}
+        </div>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { Button, Input } from '@milkdog/ui';
-import type { AIChatMessageData } from '@milkdog/types';
+import { Button, Input } from '@blackdog/ui';
+import type { AIChatMessageData } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { useAIChat } from './useAIChat';
 import { MessageBubble } from './MessageBubble';

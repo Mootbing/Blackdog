@@ -1,8 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import crypto from "node:crypto";
-import { router, publicProcedure, protectedProcedure } from "../trpc.js";
-import { trackEventSchema, getShareStatsSchema, idSchema } from "@milkdog/validators";
+import { router, publicProcedure, protectedProcedure } from "../trpc";
+import { trackEventSchema, getShareStatsSchema, idSchema } from "@blackdog/validators";
 
 export const shareRouter = router({
   /**
@@ -184,7 +184,6 @@ export const shareRouter = router({
           name: true,
           description: true,
           thumbnail: true,
-          roomType: true,
           budget: true,
           currency: true,
           scenes: {
@@ -208,7 +207,6 @@ export const shareRouter = router({
           name: project.name,
           description: project.description,
           thumbnail: project.thumbnail,
-          roomType: project.roomType,
           budget: project.budget,
           currency: project.currency,
         },

@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
+import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc";
 import {
   createProductSchema,
   updateProductSchema,
@@ -8,8 +8,8 @@ import {
   findSimilarSchema,
   findCheaperAlternativesSchema,
   idSchema,
-} from "@milkdog/validators";
-import { dimensionMatch } from "../lib/similarity.js";
+} from "@blackdog/validators";
+import { dimensionMatch } from "../lib/similarity";
 
 export const productRouter = router({
   /**

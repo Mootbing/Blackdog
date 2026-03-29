@@ -16,7 +16,7 @@ import {
   TabsList,
   TabsTrigger,
   TabsContent,
-} from "@milkdog/ui";
+} from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 
 export default function AdminPage() {

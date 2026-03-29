@@ -1,12 +1,12 @@
 # Retailer Partner Onboarding Checklist
 
-This document outlines the step-by-step process for onboarding a new retail partner onto the Milkdog platform. Each step includes technical requirements and expected deliverables.
+This document outlines the step-by-step process for onboarding a new retail partner onto the BlackDog platform. Each step includes technical requirements and expected deliverables.
 
 ---
 
 ## Overview
 
-Milkdog integrates with furniture retailers to display their products in 3D room designs. Partners provide product catalog data, 3D models, and affiliate tracking information. In return, partners receive a new sales channel with high-intent buyers who have already designed their room.
+BlackDog integrates with furniture retailers to display their products in 3D room designs. Partners provide product catalog data, 3D models, and affiliate tracking information. In return, partners receive a new sales channel with high-intent buyers who have already designed their room.
 
 ---
 
@@ -26,7 +26,7 @@ Milkdog integrates with furniture retailers to display their products in 3D room
 
 **Deliverable:** Signed partnership agreement (PDF)
 
-**Contact:** partners@milkdog.app
+**Contact:** partners@blackdog.app
 
 ---
 
@@ -115,18 +115,18 @@ JSON schema:
 
 - [ ] Choose model delivery method:
   - **Self-provided:** Partner provides GLB/glTF files for each product
-  - **Model creation service:** Milkdog creates models from product photos and dimensions (additional cost)
-  - **Existing 3D assets:** Partner has models in other formats (FBX, OBJ, USDZ) -- Milkdog converts
+  - **Model creation service:** BlackDog creates models from product photos and dimensions (additional cost)
+  - **Existing 3D assets:** Partner has models in other formats (FBX, OBJ, USDZ) -- BlackDog converts
 - [ ] Model technical requirements:
   - **Preferred format:** GLB (glTF 2.0 Binary)
   - **Accepted formats:** GLB, glTF, FBX, OBJ, USDZ
-  - **Polygon budget:** 10,000-50,000 triangles per model (Milkdog generates LODs automatically)
+  - **Polygon budget:** 10,000-50,000 triangles per model (BlackDog generates LODs automatically)
   - **Textures:** PBR materials (baseColor, metallicRoughness, normal). Max texture size: 2048x2048px
   - **Scale:** Real-world scale in meters (a 2.2m wide sofa should be 2.2 units wide)
   - **Pivot point:** Bottom center of the object (floor level, Y=0)
   - **Orientation:** Front-facing along negative Z axis
 - [ ] Provide at least one model per product (or per variant if geometry differs by variant)
-- [ ] Models must be licensed for use in the Milkdog platform (see partnership agreement)
+- [ ] Models must be licensed for use in the BlackDog platform (see partnership agreement)
 
 **Model Quality -- What the Pipeline Checks (QA):**
 - Scale matches product dimensions within 5% tolerance
@@ -135,7 +135,7 @@ JSON schema:
 - Geometry is manifold (watertight)
 - Collision mesh is present or can be generated from bounding box
 
-**Deliverable:** 3D model files uploaded to the Milkdog vendor portal (or delivered via secure file transfer)
+**Deliverable:** 3D model files uploaded to the BlackDog vendor portal (or delivered via secure file transfer)
 
 ---
 
@@ -149,10 +149,10 @@ JSON schema:
   - Cookie duration (how long after click the commission is attributed)
 - [ ] Confirm tracking mechanism:
   - **URL parameter:** Affiliate ID appended to product links (most common)
-  - **Sub-ID tracking:** Milkdog passes a sub-ID for per-user attribution (if supported)
+  - **Sub-ID tracking:** BlackDog passes a sub-ID for per-user attribution (if supported)
   - **Pixel/postback:** Conversion tracking via pixel or server-to-server postback
 - [ ] Test affiliate link generation with sample products
-- [ ] Confirm commission reporting dashboard access for Milkdog
+- [ ] Confirm commission reporting dashboard access for BlackDog
 
 **Deliverable:** Affiliate credentials and link format template
 
@@ -177,15 +177,15 @@ JSON schema:
 
 ### Step 6: Review and Approve Product Listings
 
-- [ ] Milkdog imports the catalog feed and processes 3D models through the asset pipeline
-- [ ] Partner reviews product listings on the Milkdog staging environment:
+- [ ] BlackDog imports the catalog feed and processes 3D models through the asset pipeline
+- [ ] Partner reviews product listings on the BlackDog staging environment:
   - Product names, descriptions, and categories are correct
   - Prices match the partner's current pricing
   - 3D models accurately represent the products
   - Affiliate links redirect correctly to the partner's product pages
   - Delivery estimates are reasonable
 - [ ] Partner approves listings for production (or provides corrections)
-- [ ] Milkdog indexes approved products in Typesense search
+- [ ] BlackDog indexes approved products in Typesense search
 
 **Deliverable:** Written approval of product listings (email confirmation is sufficient)
 
@@ -221,7 +221,7 @@ JSON schema:
   - Trademark attribution on product listings
   - Affiliate link disclosure visible to users
   - Data usage compliant with partnership agreement
-- [ ] Partner's contact added to Milkdog's operations team for:
+- [ ] Partner's contact added to BlackDog's operations team for:
   - Catalog update notifications
   - Stock/availability escalations
   - Model quality issues
@@ -235,7 +235,7 @@ JSON schema:
 
 ## Technical Integration Summary
 
-| Component | Partner Provides | Milkdog Handles |
+| Component | Partner Provides | BlackDog Handles |
 |-----------|-----------------|-----------------|
 | Product data | Catalog feed (CSV/JSON/API) | Import, normalize, index in Typesense |
 | 3D models | GLB files (or other formats) | Asset pipeline: normalize, Draco compress, LOD, USDZ, thumbnail, QA |
@@ -278,4 +278,4 @@ Escalation Contact:
 
 ## Questions?
 
-Reach out to the Milkdog partnerships team at **partners@milkdog.app** for any questions about the onboarding process.
+Reach out to the BlackDog partnerships team at **partners@blackdog.app** for any questions about the onboarding process.

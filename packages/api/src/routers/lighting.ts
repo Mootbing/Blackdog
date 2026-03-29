@@ -1,7 +1,7 @@
 import { z } from "zod";
 import SunCalc from "suncalc";
-import { router, publicProcedure } from "../trpc.js";
-import type { SunPosition, SunLightParams } from "@milkdog/types";
+import { router, publicProcedure } from "../trpc";
+import type { SunPosition, SunLightParams } from "@blackdog/types";
 
 /**
  * Convert Kelvin color temperature to hex color.

@@ -1,4 +1,4 @@
-import type { Room, Doorway, DoorwayOnPath } from '@milkdog/types';
+import type { Room, Doorway, DoorwayOnPath } from '@blackdog/types';
 
 /**
  * Find the shortest path of doorways from the entry doorway to the target room.

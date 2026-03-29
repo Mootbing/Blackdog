@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useUndoStore } from './undoStore';
-import type { Command } from '@milkdog/types';
+import type { Command } from '@blackdog/types';
 
 /**
  * Helper to create a mock Command.

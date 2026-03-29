@@ -1,4 +1,4 @@
-export { appRouter, type AppRouter } from "./root.js";
+export { appRouter, type AppRouter } from "./root";
 export {
   router,
   publicProcedure,
@@ -8,4 +8,4 @@ export {
   createCallerFactory,
   type Context,
   type Session,
-} from "./trpc.js";
+} from "./trpc";

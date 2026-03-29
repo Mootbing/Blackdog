@@ -1,6 +1,6 @@
 import * as Y from "yjs";
-import { prisma } from "@milkdog/db";
-import type { SceneState } from "@milkdog/types";
+import { prisma } from "@blackdog/db";
+import type { SceneState } from "@blackdog/types";
 
 // ---------------------------------------------------------------------------
 // Debounce bookkeeping — prevent saving more than once per 5 seconds per

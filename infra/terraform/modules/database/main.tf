@@ -123,8 +123,8 @@ resource "aws_db_instance" "main" {
   storage_type         = "gp3"
   storage_encrypted    = true
 
-  db_name  = "milkdog"
-  username = "milkdog_admin"
+  db_name  = "blackdog"
+  username = "blackdog_admin"
   manage_master_user_password = true
 
   db_subnet_group_name   = aws_db_subnet_group.main.name

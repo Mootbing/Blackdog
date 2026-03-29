@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Button, Badge, Tooltip } from "@milkdog/ui";
+import { Button, Badge, Tooltip } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 
 interface CartItemRowProps {

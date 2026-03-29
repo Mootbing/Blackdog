@@ -1,25 +1,14 @@
 import type { NextAuthOptions } from "next-auth";
 import { getServerSession as nextAuthGetServerSession } from "next-auth";
-import GoogleProvider from "next-auth/providers/google";
-import GitHubProvider from "next-auth/providers/github";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { PrismaAdapter } from "@next-auth/prisma-adapter";
-import { prisma } from "@milkdog/db";
+import bcrypt from "bcryptjs";
+import { prisma } from "@blackdog/db";
 
 export const authOptions: NextAuthOptions = {
-  adapter: PrismaAdapter(prisma),
   session: {
     strategy: "jwt",
   },
   providers: [
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID ?? "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-    }),
-    GitHubProvider({
-      clientId: process.env.GITHUB_CLIENT_ID ?? "",
-      clientSecret: process.env.GITHUB_CLIENT_SECRET ?? "",
-    }),
     CredentialsProvider({
       name: "Credentials",
       credentials: {
@@ -39,7 +28,15 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
-        // In production, verify password hash here
+        const isValid = await bcrypt.compare(
+          credentials.password,
+          user.passwordHash,
+        );
+
+        if (!isValid) {
+          return null;
+        }
+
         return {
           id: user.id,
           email: user.email,
@@ -53,7 +50,6 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        // Fetch role from the database
         const dbUser = await prisma.user.findUnique({
           where: { id: user.id },
           select: { role: true },
@@ -65,14 +61,13 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         (session.user as { id: string }).id = token.id as string;
-        (session.user as { role: string }).role = (token.role as string) ?? "USER";
+        (session.user as { role: string }).role =
+          (token.role as string) ?? "USER";
       }
       return session;
     },
   },
-  pages: {
-    signIn: "/api/auth/signin",
-  },
+  secret: process.env.NEXTAUTH_SECRET,
 };
 
 export async function getServerSession() {

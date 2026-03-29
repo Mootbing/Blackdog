@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Room, Doorway, WindowOpening } from '@milkdog/types';
+import type { Room, Doorway, WindowOpening } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { RoomRenderer } from './RoomRenderer';
 

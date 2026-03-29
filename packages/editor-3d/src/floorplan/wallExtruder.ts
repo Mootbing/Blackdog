@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { WallSegment } from '@milkdog/types';
+import type { WallSegment } from '@blackdog/types';
 
 /**
  * Creates a box-like 3D geometry for a wall segment.

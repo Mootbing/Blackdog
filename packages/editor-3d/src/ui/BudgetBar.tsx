@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ProgressBar } from '@milkdog/ui';
+import { ProgressBar } from '@blackdog/ui';
 import { useBudget } from '../hooks/useBudget';
 import { CostBreakdown } from './CostBreakdown';
 

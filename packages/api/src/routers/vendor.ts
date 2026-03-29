@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { router, protectedProcedure, adminProcedure } from "../trpc.js";
-import { mapSkuSchema, idSchema, paginationSchema } from "@milkdog/validators";
+import { router, protectedProcedure, adminProcedure } from "../trpc";
+import { mapSkuSchema, idSchema, paginationSchema } from "@blackdog/validators";
 
 export const vendorRouter = router({
   /**

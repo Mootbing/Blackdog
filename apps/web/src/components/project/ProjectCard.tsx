@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Card, Badge, ProgressBar } from "@milkdog/ui";
+import { Card, Badge, ProgressBar } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 
 interface ProjectCardProps {
@@ -12,7 +12,6 @@ interface ProjectCardProps {
     name: string;
     description?: string | null;
     thumbnail?: string | null;
-    roomType: string;
     isPublic: boolean;
     budget?: number | null;
     currency?: string;
@@ -53,7 +52,7 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
   const timeAgo = getTimeAgo(updatedDate);
 
   return (
-    <Card className="group overflow-hidden transition-all hover:shadow-md">
+    <Card className="group relative transition-all hover:shadow-md">
       <Link href={`/editor/${project.id}`}>
         <div className="relative aspect-video w-full overflow-hidden bg-gray-100">
           {project.thumbnail ? (
@@ -83,7 +82,6 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
             </Link>
             <div className="mt-1 flex items-center gap-2">
               <Badge variant="secondary" className="text-xs">
-                {project.roomType}
               </Badge>
               <span className="text-xs text-gray-500">{timeAgo}</span>
             </div>

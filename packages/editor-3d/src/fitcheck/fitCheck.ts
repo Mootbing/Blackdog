@@ -1,4 +1,4 @@
-import type { BoxDimensions } from '@milkdog/types';
+import type { BoxDimensions } from '@blackdog/types';
 
 interface DoorwayDimensions {
   width: number;

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Html } from '@react-three/drei';
-import type { FitCheckResult } from '@milkdog/types';
+import type { FitCheckResult } from '@blackdog/types';
 
 interface FitCheckBadgeProps {
   /** Position in 3D space (above the item). */

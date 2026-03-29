@@ -1,4 +1,4 @@
-import type { Command } from '@milkdog/types';
+import type { Command } from '@blackdog/types';
 
 export class BatchCommand implements Command {
   readonly id: string;

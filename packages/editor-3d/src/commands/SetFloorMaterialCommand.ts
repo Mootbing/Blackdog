@@ -1,4 +1,4 @@
-import type { Command, FloorMaterial } from '@milkdog/types';
+import type { Command, FloorMaterial } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 
 export class SetFloorMaterialCommand implements Command {

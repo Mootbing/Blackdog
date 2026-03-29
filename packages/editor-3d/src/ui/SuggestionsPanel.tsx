@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Button, Badge } from '@milkdog/ui';
+import { Button, Badge } from '@blackdog/ui';
 
 interface SuggestionItem {
   productId: string;

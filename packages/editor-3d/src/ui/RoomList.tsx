@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import type { Room } from '@milkdog/types';
+import type { Room } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 
 export const RoomList: React.FC = React.memo(function RoomList() {

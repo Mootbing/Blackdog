@@ -1,4 +1,4 @@
-import type { Command, Point3D } from '@milkdog/types';
+import type { Command, Point3D } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 
 export interface TransformSnapshot {

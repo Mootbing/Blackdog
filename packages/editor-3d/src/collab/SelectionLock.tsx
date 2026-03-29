@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Html } from '@react-three/drei';
-import type { AwarenessState } from '@milkdog/types';
+import type { AwarenessState } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { useCollab } from './CollabProvider';
 

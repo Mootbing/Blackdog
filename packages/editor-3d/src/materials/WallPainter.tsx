@@ -1,8 +1,8 @@
 import React, { useState, useCallback } from 'react';
 import { Html } from '@react-three/drei';
-import { ThreeEvent } from '@react-three/fiber';
-import { ColorPicker } from '@milkdog/ui';
-import type { WallMaterial } from '@milkdog/types';
+import type { ThreeEvent } from '@react-three/fiber';
+import { ColorPicker } from '@blackdog/ui';
+import type { WallMaterial } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { useUndoStore } from '../store/undoStore';
 import { PaintWallCommand } from '../commands/PaintWallCommand';

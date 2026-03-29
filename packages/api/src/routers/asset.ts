@@ -1,8 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { Queue } from "bullmq";
-import { router, protectedProcedure, adminProcedure } from "../trpc.js";
-import { enqueueJobSchema, listJobsSchema, idSchema } from "@milkdog/validators";
+import { router, protectedProcedure, adminProcedure } from "../trpc";
+import { enqueueJobSchema, listJobsSchema, idSchema } from "@blackdog/validators";
 
 // BullMQ queue for asset processing jobs
 const assetQueue = new Queue("asset-pipeline", {

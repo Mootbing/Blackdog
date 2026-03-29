@@ -1,8 +1,8 @@
-# Milkdog
+# BlackDog
 
 **Turn any apartment floorplan into a 3D room you can furnish, preview in AR, and buy -- all in your browser.**
 
-Milkdog converts floorplans (SVG uploads or iPhone LiDAR scans) into accurate 3D rooms, lets you place real furniture from retailers like IKEA and Amazon, preview items in augmented reality, collaborate with others in real time, and check out through affiliate links. An AI assistant helps you design your room within budget.
+BlackDog converts floorplans (SVG uploads or iPhone LiDAR scans) into accurate 3D rooms, lets you place real furniture from retailers like IKEA and Amazon, preview items in augmented reality, collaborate with others in real time, and check out through affiliate links. An AI assistant helps you design your room within budget.
 
 ---
 
@@ -60,8 +60,8 @@ Milkdog converts floorplans (SVG uploads or iPhone LiDAR scans) into accurate 3D
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-org/milkdog.git
-cd milkdog
+git clone https://github.com/your-org/blackdog.git
+cd blackdog
 
 # Install dependencies
 pnpm install
@@ -110,7 +110,7 @@ pnpm clean        # Clean all build outputs and node_modules
 ## Project Structure
 
 ```
-milkdog/
+blackdog/
 ├── apps/
 │   ├── web/              # Next.js frontend (Vercel)
 │   ├── api/              # tRPC standalone HTTP server

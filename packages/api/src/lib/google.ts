@@ -1,5 +1,7 @@
 /**
- * Google API helpers for geocoding, Street View, and Places autocomplete.
+ * Geocoding and Street View helpers.
+ * Uses OpenStreetMap Nominatim (free, no API key) for geocoding.
+ * Uses Google Street View for panoramas (requires GOOGLE_API_KEY).
  */
 
 const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY ?? "";
@@ -11,33 +13,38 @@ export interface GeocodeResult {
 }
 
 /**
- * Geocode an address to lat/lng using the Google Geocoding API.
+ * Geocode an address to lat/lng using OpenStreetMap Nominatim (free, no key needed).
  */
 export async function geocodeAddress(
   address: string,
 ): Promise<GeocodeResult | null> {
-  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-  url.searchParams.set("address", address);
-  url.searchParams.set("key", GOOGLE_API_KEY);
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("q", address);
+  url.searchParams.set("format", "json");
+  url.searchParams.set("limit", "1");
+  url.searchParams.set("addressdetails", "1");
 
-  const resp = await fetch(url.toString());
-  const data = (await resp.json()) as {
-    status: string;
-    results: Array<{
-      geometry: { location: { lat: number; lng: number } };
-      formatted_address: string;
-    }>;
-  };
+  const resp = await fetch(url.toString(), {
+    headers: {
+      "User-Agent": "BlackDog/1.0",
+    },
+  });
 
-  if (data.status !== "OK" || data.results.length === 0) {
+  const data = (await resp.json()) as Array<{
+    lat: string;
+    lon: string;
+    display_name: string;
+  }>;
+
+  if (data.length === 0) {
     return null;
   }
 
-  const result = data.results[0]!;
+  const result = data[0]!;
   return {
-    lat: result.geometry.location.lat,
-    lng: result.geometry.location.lng,
-    formattedAddress: result.formatted_address,
+    lat: parseFloat(result.lat),
+    lng: parseFloat(result.lon),
+    formattedAddress: result.display_name,
   };
 }
 
@@ -63,33 +70,31 @@ export function getStreetViewUrl(
 }
 
 /**
- * Places Autocomplete stub.
- * TODO: Integrate with Google Places API (New) for production.
+ * Address autocomplete using OpenStreetMap Nominatim.
  */
 export async function placesAutocomplete(
   input: string,
 ): Promise<Array<{ placeId: string; description: string }>> {
-  if (!GOOGLE_API_KEY) {
-    return [];
-  }
+  if (input.length < 3) return [];
 
-  const url = new URL(
-    "https://maps.googleapis.com/maps/api/place/autocomplete/json",
-  );
-  url.searchParams.set("input", input);
-  url.searchParams.set("types", "address");
-  url.searchParams.set("key", GOOGLE_API_KEY);
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("q", input);
+  url.searchParams.set("format", "json");
+  url.searchParams.set("limit", "5");
 
-  const resp = await fetch(url.toString());
-  const data = (await resp.json()) as {
-    predictions: Array<{
-      place_id: string;
-      description: string;
-    }>;
-  };
+  const resp = await fetch(url.toString(), {
+    headers: {
+      "User-Agent": "BlackDog/1.0",
+    },
+  });
 
-  return data.predictions.map((p) => ({
-    placeId: p.place_id,
-    description: p.description,
+  const data = (await resp.json()) as Array<{
+    place_id: number;
+    display_name: string;
+  }>;
+
+  return data.map((p) => ({
+    placeId: String(p.place_id),
+    description: p.display_name,
   }));
 }

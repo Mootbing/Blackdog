@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { nanoid } from 'nanoid';
-import type { AIChatMessageData } from '@milkdog/types';
+import type { AIChatMessageData } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { assembleRoomContext } from './contextAssembler';
 

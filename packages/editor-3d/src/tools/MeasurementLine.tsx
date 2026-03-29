@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { Html } from '@react-three/drei';
-import type { Measurement, Point3D } from '@milkdog/types';
+import type { Measurement, Point3D } from '@blackdog/types';
 
 const MEASUREMENT_COLORS = [
   '#ef4444', // red
@@ -68,15 +68,15 @@ export const MeasurementLine: React.FC<MeasurementLineProps> = React.memo(
 
     return (
       <group>
-        {/* Dashed line */}
-        <line geometry={lineGeometry}>
+        {/* Dashed line (R3F v9 renames <line> to <threeLine>) */}
+        <threeLine geometry={lineGeometry}>
           <lineDashedMaterial
             color={color}
             dashSize={0.05}
             gapSize={0.03}
             linewidth={2}
           />
-        </line>
+        </threeLine>
 
         {/* Endpoint markers */}
         <mesh position={[pointA.x, pointA.y, pointA.z]}>

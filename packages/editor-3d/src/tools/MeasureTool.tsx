@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { nanoid } from 'nanoid';
-import type { Point3D, Measurement } from '@milkdog/types';
+import type { Point3D, Measurement } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 
 const SNAP_THRESHOLD = 0.15; // meters

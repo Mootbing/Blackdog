@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
-import type { PrismaClient } from "@milkdog/db";
-import type { Context } from "@milkdog/api";
+import type { PrismaClient } from "@blackdog/db";
+import type { Context } from "@blackdog/api";
 
 /**
  * Extract the Bearer token from the Authorization header.

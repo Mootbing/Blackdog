@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useEffect } from 'react';
-import { Slider } from '@milkdog/ui';
+import { Slider } from '@blackdog/ui';
 import { useEditorStore } from '../store/editorStore';
 
 function formatTime(hours: number): string {

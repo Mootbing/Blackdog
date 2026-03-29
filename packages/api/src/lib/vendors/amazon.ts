@@ -3,8 +3,8 @@ import type {
   VendorProduct,
   VendorPrice,
   VendorDelivery,
-} from "@milkdog/types";
-import { BaseVendorAdapter } from "./adapter.js";
+} from "@blackdog/types";
+import { BaseVendorAdapter } from "./adapter";
 
 const AMAZON_PARTNER_TAG = process.env.AMAZON_PARTNER_TAG ?? "";
 

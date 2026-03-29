@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Button, Badge } from "@milkdog/ui";
+import { Button, Badge } from "@blackdog/ui";
 
 interface ItemInfoCardProps {
   item: {

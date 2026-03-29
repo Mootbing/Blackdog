@@ -1,4 +1,4 @@
-import type { SceneState, SceneObject } from '@milkdog/types';
+import type { SceneState, SceneObject } from '@blackdog/types';
 
 interface ExportManifest {
   version: string;

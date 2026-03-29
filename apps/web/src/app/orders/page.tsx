@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSession } from "next-auth/react";
-import { Badge, Spinner } from "@milkdog/ui";
+import { Badge, Spinner } from "@blackdog/ui";
 
 // Orders page - in production this would use a tRPC query for orders
 // Since there's no order router defined yet, this shows the UI structure

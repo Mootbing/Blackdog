@@ -9,10 +9,10 @@ terraform {
   }
 
   backend "s3" {
-    bucket         = "milkdog-terraform-state"
+    bucket         = "blackdog-terraform-state"
     key            = "infrastructure/terraform.tfstate"
     region         = "us-east-1"
-    dynamodb_table = "milkdog-terraform-locks"
+    dynamodb_table = "blackdog-terraform-locks"
     encrypt        = true
   }
 }
@@ -22,7 +22,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project     = "milkdog"
+      Project     = "blackdog"
       Environment = var.environment
       ManagedBy   = "terraform"
     }
@@ -30,7 +30,7 @@ provider "aws" {
 }
 
 locals {
-  prefix = "milkdog-${var.environment}"
+  prefix = "blackdog-${var.environment}"
 }
 
 module "vpc" {

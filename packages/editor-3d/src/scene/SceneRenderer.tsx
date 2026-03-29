@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { ThreeEvent } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import { useEditorStore } from '../store/editorStore';
 import { ApartmentRenderer } from './ApartmentRenderer';
 import { FurnitureModel } from '../objects/FurnitureModel';

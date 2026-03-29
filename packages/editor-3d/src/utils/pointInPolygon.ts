@@ -1,4 +1,4 @@
-import type { Point2D } from '@milkdog/types';
+import type { Point2D } from '@blackdog/types';
 
 /**
  * Test if a 2D point lies inside a polygon using the ray casting algorithm.

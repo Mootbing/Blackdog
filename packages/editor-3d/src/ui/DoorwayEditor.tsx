@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
-import { Button, Input } from '@milkdog/ui';
-import type { Doorway } from '@milkdog/types';
+import { Button, Input } from '@blackdog/ui';
+import type { Doorway } from '@blackdog/types';
 
 interface DoorwayEditorProps {
   doorway: Doorway;

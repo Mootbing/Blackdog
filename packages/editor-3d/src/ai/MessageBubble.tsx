@@ -1,5 +1,5 @@
 import React from 'react';
-import type { AIChatMessageData } from '@milkdog/types';
+import type { AIChatMessageData } from '@blackdog/types';
 
 interface MessageBubbleProps {
   message: AIChatMessageData;

@@ -5,7 +5,7 @@ import type {
   VendorProduct,
   VendorPrice,
   VendorDelivery,
-} from "@milkdog/types";
+} from "@blackdog/types";
 
 /**
  * Base no-op VendorAdapter implementation.
@@ -52,11 +52,11 @@ export function getVendorAdapter(name: VendorName): VendorAdapter {
   // Lazy imports avoid circular dependency issues and allow tree-shaking
   switch (name) {
     case "amazon": {
-      const { AmazonAdapter } = require("./amazon.js") as { AmazonAdapter: new () => VendorAdapter };
+      const { AmazonAdapter } = require("./amazon") as { AmazonAdapter: new () => VendorAdapter };
       return new AmazonAdapter();
     }
     case "ikea": {
-      const { IkeaAdapter } = require("./ikea.js") as { IkeaAdapter: new () => VendorAdapter };
+      const { IkeaAdapter } = require("./ikea") as { IkeaAdapter: new () => VendorAdapter };
       return new IkeaAdapter();
     }
     default:

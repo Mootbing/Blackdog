@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { set as idbSet } from 'idb-keyval';
 import { useEditorStore } from '../store/editorStore';
-import type { SceneState } from '@milkdog/types';
+import type { SceneState } from '@blackdog/types';
 
 const LOCAL_SAVE_INTERVAL = 10_000; // 10 seconds
 const REMOTE_SAVE_INTERVAL = 30_000; // 30 seconds
@@ -26,7 +26,7 @@ export function useAutosave(
   const saveToLocal = useCallback(
     async (scene: SceneState) => {
       try {
-        await idbSet(`milkdog-scene-${projectId}`, JSON.stringify(scene));
+        await idbSet(`blackdog-scene-${projectId}`, JSON.stringify(scene));
         lastLocalSave.current = Date.now();
       } catch (err) {
         console.error('Failed to save to IndexedDB:', err);

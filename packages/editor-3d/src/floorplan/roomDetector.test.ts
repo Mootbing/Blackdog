@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { detectRooms } from './roomDetector';
-import type { WallSegment } from '@milkdog/types';
+import type { WallSegment } from '@blackdog/types';
 
 // Mock nanoid to produce predictable IDs
 vi.mock('nanoid', () => ({

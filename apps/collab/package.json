@@ -1,5 +1,5 @@
 {
-  "name": "@milkdog/collab",
+  "name": "@blackdog/collab",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@milkdog/db": "workspace:*",
-    "@milkdog/types": "workspace:*",
+    "@blackdog/db": "workspace:*",
+    "@blackdog/types": "workspace:*",
     "@hocuspocus/server": "^2.13.6",
     "@hocuspocus/extension-database": "^2.13.6",
     "@hocuspocus/extension-redis": "^2.13.6",

@@ -11,7 +11,7 @@ import {
   Button,
   Input,
   Spinner,
-} from "@milkdog/ui";
+} from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 
 interface ShareDialogProps {

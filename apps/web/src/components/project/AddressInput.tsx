@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Input } from "@milkdog/ui";
+import { Input } from "@blackdog/ui";
 
 interface AddressInputProps {
   value: string;

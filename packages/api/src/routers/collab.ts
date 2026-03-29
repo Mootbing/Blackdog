@@ -1,12 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { router, protectedProcedure } from "../trpc.js";
+import { router, protectedProcedure } from "../trpc";
 import {
   createSessionSchema,
   joinSessionSchema,
   updateRoleSchema,
   idSchema,
-} from "@milkdog/validators";
+} from "@blackdog/validators";
 
 export const collabRouter = router({
   /**

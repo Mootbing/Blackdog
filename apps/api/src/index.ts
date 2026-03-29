@@ -1,10 +1,10 @@
 import "dotenv/config";
 
 import { createHTTPServer } from "@trpc/server/adapters/standalone";
-import { prisma } from "@milkdog/db";
-import { appRouter } from "@milkdog/api";
-import { createContext } from "./context.js";
-import { handleStripeWebhook } from "./webhook.js";
+import { prisma } from "@blackdog/db";
+import { appRouter } from "@blackdog/api";
+import { createContext } from "./context";
+import { handleStripeWebhook } from "./webhook";
 
 const port = Number(process.env.API_PORT) || 4001;
 
@@ -41,7 +41,7 @@ const server = createHTTPServer({
       );
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "Content-Type, Authorization",
+        "Content-Type, Authorization, x-trpc-source",
       );
     }
 

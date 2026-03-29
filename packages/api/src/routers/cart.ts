@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { router, protectedProcedure } from "../trpc.js";
+import { router, protectedProcedure } from "../trpc";
 import {
   addToCartSchema,
   updateQuantitySchema,
@@ -8,11 +8,11 @@ import {
   addFromSceneSchema,
   checkoutSchema,
   fitCheckSchema,
-} from "@milkdog/validators";
-import { createCheckoutSession } from "../lib/stripe.js";
-import { getDeliveryTimeline } from "../lib/vendors/delivery.js";
-import { canFitThroughDoorway, findDoorwayPath, runFitCheck } from "../lib/fitcheck.js";
-import type { SceneState } from "@milkdog/types";
+} from "@blackdog/validators";
+import { createCheckoutSession } from "../lib/stripe";
+import { getDeliveryTimeline } from "../lib/vendors/delivery";
+import { canFitThroughDoorway, findDoorwayPath, runFitCheck } from "../lib/fitcheck";
+import type { SceneState } from "@blackdog/types";
 
 export const cartRouter = router({
   /**

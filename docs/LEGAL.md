@@ -1,6 +1,6 @@
-# Milkdog Legal and Compliance
+# BlackDog Legal and Compliance
 
-This document outlines Milkdog's policies regarding data scraping, asset provenance, vendor data usage, user data privacy, and regulatory compliance. All contributors and partners must read and adhere to these guidelines.
+This document outlines BlackDog's policies regarding data scraping, asset provenance, vendor data usage, user data privacy, and regulatory compliance. All contributors and partners must read and adhere to these guidelines.
 
 ---
 
@@ -8,19 +8,19 @@ This document outlines Milkdog's policies regarding data scraping, asset provena
 
 ### RESEARCH_ONLY Flag
 
-Milkdog includes a `scripts/research-capture.ts` utility for capturing product data and 3D model references from vendor websites. This script is marked with the `RESEARCH_ONLY` flag and includes a legal warning header.
+BlackDog includes a `scripts/research-capture.ts` utility for capturing product data and 3D model references from vendor websites. This script is marked with the `RESEARCH_ONLY` flag and includes a legal warning header.
 
 **Policy:**
 - Scraping is permitted **only for ephemeral internal research purposes** -- evaluating product data structures, testing catalog integration approaches, and prototyping vendor adapters.
 - Scraped data **must never be distributed**, published, served to users, or stored in the production database.
-- Research assets are stored in a separate `research/` folder **outside** the production asset bucket (`milkdog-assets`).
+- Research assets are stored in a separate `research/` folder **outside** the production asset bucket (`blackdog-assets`).
 - All captured files must be tagged with provenance metadata indicating the source, date, and purpose.
 - Research data must be deleted within 30 days of capture unless actively being used for adapter development.
 
 ### What Is NOT Permitted
 
 - Scraping vendor websites at scale for catalog data.
-- Using scraped product images, descriptions, or prices in the Milkdog production application.
+- Using scraped product images, descriptions, or prices in the BlackDog production application.
 - Circumventing vendor rate limits, CAPTCHAs, or access controls.
 - Scraping data from vendors who have explicitly prohibited it in their Terms of Service.
 - Distributing or reselling scraped data in any form.
@@ -38,11 +38,11 @@ Milkdog includes a `scripts/research-capture.ts` utility for capturing product d
 
 ### 3D Model Licensing
 
-Every 3D model in the Milkdog system must have clear, documented licensing:
+Every 3D model in the BlackDog system must have clear, documented licensing:
 
 - **Vendor-provided models:** Models submitted directly by retail partners through the vendor upload portal. These are covered by the partnership agreement.
 - **Licensed marketplace models:** Models purchased from marketplaces (Sketchfab, TurboSquid, CGTrader) with appropriate commercial licenses. License documentation must be stored alongside the model metadata.
-- **Internally created models:** Models created by Milkdog's team or contracted artists. Work-for-hire agreements must include IP assignment clauses.
+- **Internally created models:** Models created by BlackDog's team or contracted artists. Work-for-hire agreements must include IP assignment clauses.
 - **Open-source models:** Models from open-source libraries (e.g., CC0, CC-BY). Attribution must be preserved as required by the license.
 
 ### Prohibited Sources
@@ -87,7 +87,7 @@ Each vendor integration must comply with that vendor's Terms of Service:
 - **Right to access:** Users can view all their personal data via the profile page.
 - **Right to erasure:** The `auth.deleteAccount` procedure permanently deletes the user's account and all associated data (projects, scenes, cart items, orders, AI chat history, collab sessions).
 - **Right to data portability:** Scene export (glTF + JSON manifest) allows users to take their room designs with them.
-- **Data minimization:** Milkdog only collects data necessary for the service (name, email, profile image, room designs, purchase history).
+- **Data minimization:** BlackDog only collects data necessary for the service (name, email, profile image, room designs, purchase history).
 - **Consent:** Cookie consent banner on first visit. Analytics tracking requires explicit opt-in.
 - **Data processing agreement:** Required with any third-party processors (Stripe, AWS, Google APIs, Anthropic).
 
@@ -95,7 +95,7 @@ Each vendor integration must comply with that vendor's Terms of Service:
 
 - **Right to know:** Users can request a summary of data collected about them.
 - **Right to delete:** Same as GDPR right to erasure.
-- **Right to opt-out:** Users can opt out of data sharing with third parties (note: Milkdog does not sell user data).
+- **Right to opt-out:** Users can opt out of data sharing with third parties (note: BlackDog does not sell user data).
 - **Non-discrimination:** Users who exercise privacy rights receive the same service quality.
 
 ### Data Storage and Security
@@ -109,13 +109,13 @@ Each vendor integration must comply with that vendor's Terms of Service:
 
 ## 5. Amazon PA-API Compliance
 
-Milkdog integrates with the Amazon Product Advertising API (PA-API 5.0) for product data and affiliate links.
+BlackDog integrates with the Amazon Product Advertising API (PA-API 5.0) for product data and affiliate links.
 
 ### Requirements
 
 - **Attribution:** All Amazon product listings must include "Available on Amazon" branding as required by the PA-API license agreement.
 - **Price display:** Amazon prices must be displayed with the "as of" timestamp and the note that prices are subject to change.
-- **Link format:** All links to Amazon product pages must be affiliate links with the Milkdog associate tag.
+- **Link format:** All links to Amazon product pages must be affiliate links with the BlackDog associate tag.
 - **Data caching:** PA-API data must be refreshed at least every 24 hours per Amazon's terms (our stock checker runs every 6 hours).
 - **API deprecation:** Amazon PA-API 5.0 is scheduled for deprecation in April 2026. The `AmazonAdapter` is abstracted behind the `VendorAdapter` interface to facilitate migration to the Amazon Creators API.
 
@@ -129,7 +129,7 @@ Milkdog integrates with the Amazon Product Advertising API (PA-API 5.0) for prod
 
 ## 6. IKEA Trademark Usage
 
-IKEA is a registered trademark of Inter IKEA Systems B.V. Milkdog's usage of IKEA product data and trademarks must comply with the following:
+IKEA is a registered trademark of Inter IKEA Systems B.V. BlackDog's usage of IKEA product data and trademarks must comply with the following:
 
 ### Guidelines
 
@@ -137,7 +137,7 @@ IKEA is a registered trademark of Inter IKEA Systems B.V. Milkdog's usage of IKE
 - **Trademark usage:** "IKEA" may be used to identify products sold by IKEA, but must not imply endorsement or partnership unless a formal partnership agreement exists.
 - **Product names:** IKEA product names (e.g., KALLAX, MALM) are trademarks of IKEA and should be displayed with appropriate attribution.
 - **Product images:** Product images from IKEA may only be used if obtained through an authorized partnership agreement or public product feed with appropriate licensing.
-- **Legal disclaimer:** Product pages featuring IKEA items must include: "IKEA and IKEA product names are trademarks of Inter IKEA Systems B.V. Milkdog is not affiliated with IKEA unless otherwise stated."
+- **Legal disclaimer:** Product pages featuring IKEA items must include: "IKEA and IKEA product names are trademarks of Inter IKEA Systems B.V. BlackDog is not affiliated with IKEA unless otherwise stated."
 
 ### Recommended Approach
 
@@ -149,18 +149,18 @@ IKEA is a registered trademark of Inter IKEA Systems B.V. Milkdog's usage of IKE
 
 ## 7. Affiliate Link Disclosure
 
-Milkdog earns affiliate commissions on purchases made through links in the platform. This must be disclosed to users as required by FTC guidelines and equivalent regulations in other jurisdictions.
+BlackDog earns affiliate commissions on purchases made through links in the platform. This must be disclosed to users as required by FTC guidelines and equivalent regulations in other jurisdictions.
 
 ### Disclosure Requirements
 
-- **Homepage / About page:** Include a statement that Milkdog earns commissions on purchases made through the platform.
+- **Homepage / About page:** Include a statement that BlackDog earns commissions on purchases made through the platform.
 - **Product pages:** Each product card that includes an affiliate link must display a disclosure icon or text (e.g., "Affiliate link" tooltip or small text below the price).
-- **Shared room links:** The shared room viewer must include a visible disclosure: "Milkdog may earn a commission on purchases made through these links."
-- **Checkout flow:** Before redirecting to a vendor's website, display: "You will be redirected to [Vendor Name]. Milkdog may earn a commission on your purchase."
+- **Shared room links:** The shared room viewer must include a visible disclosure: "BlackDog may earn a commission on purchases made through these links."
+- **Checkout flow:** Before redirecting to a vendor's website, display: "You will be redirected to [Vendor Name]. BlackDog may earn a commission on your purchase."
 
 ### Disclosure Text Template
 
-> **Affiliate Disclosure:** Milkdog participates in affiliate programs with Amazon, IKEA, and other retailers. When you click a product link and make a purchase, Milkdog may earn a commission at no additional cost to you. This helps support the development of the platform.
+> **Affiliate Disclosure:** BlackDog participates in affiliate programs with Amazon, IKEA, and other retailers. When you click a product link and make a purchase, BlackDog may earn a commission at no additional cost to you. This helps support the development of the platform.
 
 ### Implementation
 
@@ -172,11 +172,11 @@ Milkdog earns affiliate commissions on purchases made through links in the platf
 
 ## 8. Contact and Reporting
 
-For questions about Milkdog's legal and compliance policies:
+For questions about BlackDog's legal and compliance policies:
 
-- **Legal inquiries:** legal@milkdog.app
-- **Privacy requests (GDPR/CCPA):** privacy@milkdog.app
-- **Copyright/DMCA claims:** dmca@milkdog.app
-- **Vendor partnership inquiries:** partners@milkdog.app
+- **Legal inquiries:** legal@blackdog.app
+- **Privacy requests (GDPR/CCPA):** privacy@blackdog.app
+- **Copyright/DMCA claims:** dmca@blackdog.app
+- **Vendor partnership inquiries:** partners@blackdog.app
 
-To report a potential compliance violation, contact legal@milkdog.app with details of the concern.
+To report a potential compliance violation, contact legal@blackdog.app with details of the concern.

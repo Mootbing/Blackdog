@@ -1,6 +1,6 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
-import type { PrismaClient } from "@milkdog/db";
+import type { PrismaClient } from "@blackdog/db";
 
 export interface Session {
   user: {

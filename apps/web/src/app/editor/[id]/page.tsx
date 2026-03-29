@@ -1,12 +1,28 @@
 "use client";
 
-import { useState, use } from "react";
+import { useState, useRef, useCallback, use } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Button, Spinner, Tooltip } from "@milkdog/ui";
+import dynamic from "next/dynamic";
+import { Button, Spinner, Tooltip } from "@blackdog/ui";
+import type { EditorHandle } from "@blackdog/editor-3d";
 import { trpc } from "@/lib/trpc";
 import { SearchPanel } from "@/components/catalog/SearchPanel";
 import { ShareDialog } from "@/components/share/ShareDialog";
+
+const Editor = dynamic(
+  () => import("@blackdog/editor-3d").then((m) => m.Editor),
+  { ssr: false, loading: () => <div className="flex h-full items-center justify-center bg-gray-900 text-gray-400"><Spinner size="lg" /></div> },
+);
+
+const PASTEL_COLORS = [
+  "#a7c7e7", "#b5ead7", "#ffd6a5", "#ffadad", "#caffbf",
+  "#bdb2ff", "#ffc6ff", "#fdffb6", "#9bf6ff", "#e4c1f9",
+];
+
+function randomPastel(): string {
+  return PASTEL_COLORS[Math.floor(Math.random() * PASTEL_COLORS.length)];
+}
 
 interface EditorPageProps {
   params: Promise<{ id: string }>;
@@ -16,6 +32,8 @@ export default function EditorPage({ params }: EditorPageProps) {
   const { id: projectId } = use(params);
   const router = useRouter();
   const { status } = useSession();
+
+  const editorRef = useRef<EditorHandle>(null);
 
   const [catalogOpen, setCatalogOpen] = useState(true);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
@@ -28,6 +46,21 @@ export default function EditorPage({ params }: EditorPageProps) {
   );
 
   const saveMutation = trpc.scene.save.useMutation();
+
+  const handlePlaceProduct = useCallback((product: any) => {
+    const dims = product.dimensions ?? { width: 0.5, height: 0.5, depth: 0.5 };
+    const x = (Math.random() - 0.5) * 6;
+    const z = (Math.random() - 0.5) * 6;
+
+    editorRef.current?.placeProduct({
+      id: `placed-${product.id}-${Date.now()}`,
+      name: product.name,
+      position: [x, 0, z],
+      dimensions: dims,
+      color: randomPastel(),
+      modelUrl: product.modelUrl ?? null,
+    });
+  }, []);
 
   if (status === "loading" || isLoading) {
     return (
@@ -54,7 +87,6 @@ export default function EditorPage({ params }: EditorPageProps) {
   }
 
   const handleSave = () => {
-    // Save would serialize current scene state and call saveMutation
     saveMutation.mutate({
       projectId,
       label: "manual save",
@@ -67,12 +99,6 @@ export default function EditorPage({ params }: EditorPageProps) {
         northBearing: 0,
       },
     });
-  };
-
-  const handlePlaceProduct = (productId: string) => {
-    // In a full implementation, this would communicate with the 3D editor
-    // to add the product to the scene
-    console.log("Place product:", productId);
   };
 
   return (
@@ -193,20 +219,19 @@ export default function EditorPage({ params }: EditorPageProps) {
       {/* Editor Content */}
       <div className="flex flex-1 overflow-hidden">
         {/* 3D Editor Canvas */}
-        <div className="flex-1 bg-gray-900">
-          {/* The @milkdog/editor-3d package would render here.
-              For now, show a placeholder since the package is not yet built. */}
-          <div className="flex h-full items-center justify-center text-gray-400">
-            <div className="text-center">
-              <svg className="mx-auto h-16 w-16" fill="none" viewBox="0 0 24 24" strokeWidth={0.5} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-              </svg>
-              <p className="mt-4 text-sm">3D Editor Canvas</p>
-              <p className="mt-1 text-xs text-gray-500">
-                @milkdog/editor-3d will render here
-              </p>
-            </div>
-          </div>
+        <div className="flex-1">
+          <Editor
+            ref={editorRef}
+            projectId={projectId}
+            sceneState={project.scenes?.[0]?.state as any}
+            onSave={(state) => {
+              saveMutation.mutate({
+                projectId,
+                label: "manual save",
+                state,
+              });
+            }}
+          />
         </div>
 
         {/* Right Sidebar - Catalog */}

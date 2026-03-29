@@ -1,5 +1,5 @@
 import type { Config } from "tailwindcss";
-import baseConfig from "@milkdog/ui/tailwind.config";
+import baseConfig from "@blackdog/ui/tailwind.config";
 
 const config: Config = {
   ...baseConfig,

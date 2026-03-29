@@ -3,20 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Button, Input, Select, Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter, Spinner } from "@milkdog/ui";
+import { Button, Input, Card, CardContent, CardFooter, Spinner } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 import { AddressInput } from "@/components/project/AddressInput";
-
-const ROOM_TYPES = [
-  { value: "LIVING_ROOM", label: "Living Room" },
-  { value: "BEDROOM", label: "Bedroom" },
-  { value: "DINING_ROOM", label: "Dining Room" },
-  { value: "KITCHEN", label: "Kitchen" },
-  { value: "OFFICE", label: "Home Office" },
-  { value: "STUDIO", label: "Studio Apartment" },
-  { value: "BATHROOM", label: "Bathroom" },
-  { value: "OTHER", label: "Other" },
-];
 
 export default function NewProjectPage() {
   const router = useRouter();
@@ -24,7 +13,6 @@ export default function NewProjectPage() {
 
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
-  const [roomType, setRoomType] = useState("LIVING_ROOM");
   const [budget, setBudget] = useState("");
   const [floorplan, setFloorplan] = useState<File | null>(null);
 
@@ -57,7 +45,6 @@ export default function NewProjectPage() {
     createProject.mutate({
       name: name || "Untitled Project",
       address: address || undefined,
-      roomType,
       budget: budget ? parseFloat(budget) : undefined,
     });
   };
@@ -83,7 +70,7 @@ export default function NewProjectPage() {
                 id="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Living Room Makeover"
+                placeholder="e.g., Apartment Redesign"
                 className="mt-1"
               />
             </div>
@@ -103,20 +90,6 @@ export default function NewProjectPage() {
               <p className="mt-1 text-xs text-gray-500">
                 Used for sunlight simulation and delivery estimates.
               </p>
-            </div>
-
-            {/* Room Type */}
-            <div>
-              <label htmlFor="roomType" className="block text-sm font-medium text-gray-700">
-                Room Type
-              </label>
-              <Select
-                id="roomType"
-                value={roomType}
-                onChange={(value) => setRoomType(value)}
-                options={ROOM_TYPES}
-                className="mt-1"
-              />
             </div>
 
             {/* Budget */}
@@ -198,7 +171,7 @@ export default function NewProjectPage() {
                   </h4>
                   <p className="mt-1 text-xs text-gray-600">
                     Use your iPhone or iPad Pro&apos;s LiDAR sensor for an accurate
-                    3D scan of your room. Open the Milkdog app on your device
+                    3D scan of your room. Open the BlackDog app on your device
                     after creating the project.
                   </p>
                 </div>

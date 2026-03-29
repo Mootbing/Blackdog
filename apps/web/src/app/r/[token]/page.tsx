@@ -2,7 +2,7 @@
 
 import { use, useEffect } from "react";
 import Link from "next/link";
-import { Button, Spinner } from "@milkdog/ui";
+import { Button, Spinner } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 import { RoomViewer } from "@/components/viewer/RoomViewer";
 
@@ -91,9 +91,7 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
           )}
         </div>
         <div className="flex items-center gap-2">
-          {project.roomType && (
             <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-medium text-primary">
-              {project.roomType}
             </span>
           )}
         </div>

@@ -8,7 +8,7 @@ import type {
   WallMaterial,
   FloorMaterial,
   Point3D,
-} from '@milkdog/types';
+} from '@blackdog/types';
 
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type ActiveTool = 'select' | 'measure' | 'paint';
@@ -151,7 +151,22 @@ export const useEditorStore = create<EditorState>()(
     },
 
     // Scene actions
-    setScene: (scene) => set({ scene }),
+    setScene: (scene) => {
+      const current = get().scene;
+      // Shallow-compare top-level keys to avoid unnecessary state updates
+      if (
+        current === scene ||
+        (current.rooms === scene.rooms &&
+          current.doorways === scene.doorways &&
+          current.objects === scene.objects &&
+          current.measurements === scene.measurements &&
+          current.windows === scene.windows &&
+          current.northBearing === scene.northBearing)
+      ) {
+        return;
+      }
+      set({ scene });
+    },
 
     addObject: (obj) =>
       set((state) => ({

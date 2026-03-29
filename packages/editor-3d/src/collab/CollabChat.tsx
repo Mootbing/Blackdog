@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { Button, Input } from '@milkdog/ui';
+import { Button, Input } from '@blackdog/ui';
 import { useCollab } from './CollabProvider';
 
 interface ChatMessage {

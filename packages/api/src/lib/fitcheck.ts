@@ -1,4 +1,4 @@
-import type { BoxDimensions, DoorwayOnPath, FitCheckResult } from "@milkdog/types";
+import type { BoxDimensions, DoorwayOnPath, FitCheckResult } from "@blackdog/types";
 
 /**
  * Check if a box can fit through a doorway by trying all 3 orientations.

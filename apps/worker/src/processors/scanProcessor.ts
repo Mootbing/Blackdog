@@ -4,12 +4,12 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { prisma } from "@milkdog/db";
-import type { ScanResult, ScanQuality } from "@milkdog/types";
+import { prisma } from "@blackdog/db";
+import type { ScanResult, ScanQuality } from "@blackdog/types";
 
-import { runBlenderScript } from "../lib/blenderRunner.js";
-import { downloadFile } from "../lib/s3.js";
-import type { ScanProcessorJobData } from "../queues.js";
+import { runBlenderScript } from "../lib/blenderRunner";
+import { downloadFile } from "../lib/s3";
+import type { ScanProcessorJobData } from "../queues";
 
 const SCRIPTS_DIR = process.env.BLENDER_SCRIPTS_DIR ?? "/app/scripts/blender";
 
@@ -85,7 +85,7 @@ async function parseRoomPlanUSDZ(
   // RoomPlan exports structured USDZ files with metadata.
   // In production this would use Apple's RoomPlan API output or a USDZ parser.
   // For now, run the Blender process_scan.py script which handles RoomPlan USDZ.
-  const workDir = await mkdtemp(join(tmpdir(), "milkdog-roomplan-"));
+  const workDir = await mkdtemp(join(tmpdir(), "blackdog-roomplan-"));
 
   try {
     const result = await runBlenderScript(
@@ -132,7 +132,7 @@ async function processGenericScan(
   filePath: string,
   format: string,
 ): Promise<ScanResult> {
-  const workDir = await mkdtemp(join(tmpdir(), "milkdog-scan-"));
+  const workDir = await mkdtemp(join(tmpdir(), "blackdog-scan-"));
 
   try {
     const result = await runBlenderScript(
@@ -200,7 +200,7 @@ async function processScan(job: Job<ScanProcessorJobData>) {
     console.log(`[scan-processor] Processing scan ${assetJobId} (format: ${format})`);
 
     // Download the scan file
-    workDir = await mkdtemp(join(tmpdir(), "milkdog-scan-dl-"));
+    workDir = await mkdtemp(join(tmpdir(), "blackdog-scan-dl-"));
     const ext = format === "gltf" ? "gltf" : format;
     const localPath = join(workDir, `scan.${ext}`);
     await downloadFile(scanFileS3Key, localPath);

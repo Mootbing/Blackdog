@@ -1,8 +1,8 @@
-# Milkdog API Reference
+# BlackDog API Reference
 
 ## Overview
 
-Milkdog exposes a **tRPC** API with 14 routers and 70+ procedures. All procedures use Zod input validation and return typed responses. The API also includes a Stripe webhook endpoint and a WebSocket endpoint for real-time collaboration.
+BlackDog exposes a **tRPC** API with 14 routers and 70+ procedures. All procedures use Zod input validation and return typed responses. The API also includes a Stripe webhook endpoint and a WebSocket endpoint for real-time collaboration.
 
 ## Authentication
 
@@ -27,7 +27,7 @@ adminProcedure     -- valid session + role="admin" required (extends protectedPr
 Configurable via the `NEXT_PUBLIC_API_URL` environment variable.
 
 - **Local development:** `http://localhost:4001`
-- **Production:** `https://api.milkdog.app` (or your deployment URL)
+- **Production:** `https://api.blackdog.app` (or your deployment URL)
 
 All tRPC procedures are available at `{BASE_URL}/trpc/{router}.{procedure}`.
 
@@ -247,7 +247,7 @@ Handles `checkout.session.completed` events from Stripe.
 ### Real-Time Collaboration
 
 ```
-wss://collab.milkdog.app/project:{projectId}
+wss://collab.blackdog.app/project:{projectId}
 ```
 
 Hocuspocus WebSocket server for Yjs CRDT synchronization.

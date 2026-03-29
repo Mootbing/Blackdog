@@ -4,7 +4,7 @@ import type {
   DetectedWall,
   DetectedOpening,
   ScanQuality,
-} from '@milkdog/types';
+} from '@blackdog/types';
 
 /**
  * Parse RoomPlan USDZ data from Apple's ARKit scanning.

@@ -1,5 +1,5 @@
 import SunCalc from 'suncalc';
-import type { SunPosition, SunLightParams } from '@milkdog/types';
+import type { SunPosition, SunLightParams } from '@blackdog/types';
 
 /**
  * Get the sun's position (azimuth and altitude) for a given location and time.

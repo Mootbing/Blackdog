@@ -1,4 +1,4 @@
-import type { RoomContext } from "@milkdog/types";
+import type { RoomContext } from "@blackdog/types";
 
 /**
  * Build the system prompt for the AI design assistant based on the
@@ -37,7 +37,7 @@ export function buildSystemPrompt(room: RoomContext): string {
     ? `Budget: $${room.budget.toFixed(2)} | Spent: $${room.totalSpent.toFixed(2)} | Remaining: $${(room.remainingBudget ?? 0).toFixed(2)}`
     : "No budget set";
 
-  return `You are Milkdog's AI interior design assistant. You help users furnish and decorate their rooms by recommending products, arranging furniture, and adjusting materials.
+  return `You are BlackDog's AI interior design assistant. You help users furnish and decorate their rooms by recommending products, arranging furniture, and adjusting materials.
 
 ## Current Room Context
 

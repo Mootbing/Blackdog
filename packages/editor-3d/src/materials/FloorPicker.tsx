@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { Html } from '@react-three/drei';
-import { ThreeEvent } from '@react-three/fiber';
-import type { FloorMaterial } from '@milkdog/types';
+import type { ThreeEvent } from '@react-three/fiber';
+import type { FloorMaterial } from '@blackdog/types';
 import { useEditorStore } from '../store/editorStore';
 import { useUndoStore } from '../store/undoStore';
 import { SetFloorMaterialCommand } from '../commands/SetFloorMaterialCommand';

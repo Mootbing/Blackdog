@@ -1,5 +1,5 @@
 {
-  "name": "milkdog",
+  "name": "blackdog",
   "private": true,
   "packageManager": "pnpm@9.15.4",
   "engines": {
@@ -11,10 +11,10 @@
     "lint": "turbo lint",
     "test": "turbo test",
     "test:e2e": "turbo test:e2e",
-    "db:migrate": "pnpm --filter @milkdog/db db:migrate",
-    "db:push": "pnpm --filter @milkdog/db db:push",
-    "db:seed": "pnpm --filter @milkdog/db db:seed",
-    "db:studio": "pnpm --filter @milkdog/db db:studio",
+    "db:migrate": "pnpm --filter @blackdog/db db:migrate",
+    "db:push": "pnpm --filter @blackdog/db db:push",
+    "db:seed": "pnpm --filter @blackdog/db db:seed",
+    "db:studio": "pnpm --filter @blackdog/db db:studio",
     "typecheck": "turbo typecheck",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "clean": "turbo clean && rm -rf node_modules"

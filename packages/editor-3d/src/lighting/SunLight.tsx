@@ -23,12 +23,17 @@ export const SunLight: React.FC = React.memo(function SunLight() {
   const lightRef = useRef<THREE.DirectionalLight>(null);
   const shadowMapSize = isMobile() ? 1024 : 2048;
 
-  // Update live time
+  // Update live time -- only when the minute changes to avoid flooding the store
+  const lastLiveMinuteRef = useRef(-1);
   useFrame(() => {
     if (liveTime) {
       const now = new Date();
-      const currentHour = now.getHours() + now.getMinutes() / 60;
-      setTimeOfDay(currentHour);
+      const currentMinute = now.getHours() * 60 + now.getMinutes();
+      if (currentMinute !== lastLiveMinuteRef.current) {
+        lastLiveMinuteRef.current = currentMinute;
+        const currentHour = now.getHours() + now.getMinutes() / 60;
+        setTimeOfDay(currentHour);
+      }
     }
   });
 
