@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: milkdog
+      POSTGRES_PASSWORD: milkdog
+      POSTGRES_DB: milkdog
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  typesense:
+    image: typesense/typesense:27.1
+    command: --data-dir /data --api-key milkdog-typesense-key --enable-cors
+    ports:
+      - "8108:8108"
+    volumes:
+      - tsdata:/data
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  createbucket:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      sleep 3;
+      mc alias set local http://minio:9000 minioadmin minioadmin;
+      mc mb local/milkdog-assets --ignore-existing;
+      mc anonymous set download local/milkdog-assets;
+      exit 0;
+      "
+
+volumes:
+  pgdata:
+  tsdata:
+  miniodata:

@@ -1,0 +1,469 @@
+// Milkdog — Prisma schema
+// postgresql + pgvector for CLIP embedding search
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pgvector]
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum ModelStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum AssetJobType {
+  FULL_PIPELINE
+  NORMALIZE
+  COMPRESS
+  LOD
+  USDZ
+  THUMBNAIL
+  QA
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum QASeverity {
+  INFO
+  WARNING
+  ERROR
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum ShareEventType {
+  VIEW
+  ITEM_CLICK
+  ADD_TO_CART
+  CHECKOUT
+}
+
+enum CollabSessionStatus {
+  ACTIVE
+  ENDED
+}
+
+enum CollabRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+// ---------------------------------------------------------------------------
+// Auth — NextAuth models
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  role          Role      @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  projects       Project[]
+  cartItems      CartItem[]
+  orders         Order[]
+  aiChatMessages AIChatMessage[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ---------------------------------------------------------------------------
+// Projects & Scenes
+// ---------------------------------------------------------------------------
+
+model Project {
+  id              String    @id @default(cuid())
+  userId          String
+  name            String
+  description     String?
+  thumbnail       String?
+  roomType        String?
+  isPublic        Boolean   @default(false)
+  address         String?
+  latitude        Float?
+  longitude       Float?
+  floorLevel      Int       @default(0)
+  northBearing    Float     @default(0)
+  budget          Decimal?
+  currency        String    @default("USD")
+  shareToken      String?   @unique
+  shareCreatedAt  DateTime?
+  elevatorWidth   Float?
+  elevatorDepth   Float?
+  elevatorHeight  Float?
+  frontDoorWidth  Float?
+  frontDoorHeight Float?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenes         Scene[]
+  shareEvents    ShareEvent[]
+  collabSessions CollabSession[]
+  aiChatMessages AIChatMessage[]
+}
+
+model Scene {
+  id        String   @id @default(cuid())
+  projectId String
+  version   Int
+  label     String   @default("autosave")
+  state     Json
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  cartItems CartItem[]
+
+  @@unique([projectId, version])
+}
+
+// ---------------------------------------------------------------------------
+// Products & Commerce
+// ---------------------------------------------------------------------------
+
+model Product {
+  id             String        @id @default(cuid())
+  name           String
+  slug           String        @unique
+  description    String?
+  category       String
+  subcategory    String?
+  tags           String[]
+  priceMin       Decimal
+  priceMax       Decimal
+  thumbnail      String?
+  status         ProductStatus @default(DRAFT)
+  dimWidth       Float?
+  dimHeight      Float?
+  dimDepth       Float?
+  clipEmbedding  Float[]
+  searchSyncedAt DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  variants ProductVariant[]
+}
+
+model ProductVariant {
+  id        String   @id @default(cuid())
+  productId String
+  sku       String   @unique
+  name      String
+  color     String?
+  colorHex  String?
+  size      String?
+  material  String?
+  price     Decimal
+  inStock   Boolean  @default(true)
+  thumbnail String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  vendorMappings VendorMapping[]
+  model3D        Model3D?
+  cartItems      CartItem[]
+  orderItems     OrderItem[]
+  shareEvents    ShareEvent[]
+}
+
+model VendorMapping {
+  id               String    @id @default(cuid())
+  productVariantId String
+  vendorName       String
+  vendorId         String?
+  vendorSku        String
+  vendorUrl        String?
+  affiliateUrl     String?
+  vendorPrice      Decimal?
+  deliveryMinDays  Int?
+  deliveryMaxDays  Int?
+  deliveryNote     String?
+  lastSyncedAt     DateTime?
+
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+
+  @@unique([vendorName, vendorSku])
+}
+
+// ---------------------------------------------------------------------------
+// 3D Models
+// ---------------------------------------------------------------------------
+
+model Model3D {
+  id               String      @id @default(cuid())
+  productVariantId String      @unique
+  fileUrl          String
+  format           String      @default("glb")
+  fileSize         Int?
+  vertexCount      Int?
+  faceCount        Int?
+  dracoCompressed  Boolean     @default(false)
+  usdzUrl          String?
+  status           ModelStatus @default(PENDING)
+  processingError  String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  boundingBox    BoundingBox?
+  lods           ModelLOD[]
+  assetJobs      AssetJob[]
+}
+
+model BoundingBox {
+  id        String @id @default(cuid())
+  model3DId String @unique
+  minX      Float
+  minY      Float
+  minZ      Float
+  maxX      Float
+  maxY      Float
+  maxZ      Float
+
+  model3D Model3D @relation(fields: [model3DId], references: [id], onDelete: Cascade)
+}
+
+model ModelLOD {
+  id          String @id @default(cuid())
+  model3DId   String
+  level       Int
+  fileUrl     String
+  fileSize    Int?
+  vertexCount Int?
+  maxDistance Float?
+
+  model3D Model3D @relation(fields: [model3DId], references: [id], onDelete: Cascade)
+
+  @@unique([model3DId, level])
+}
+
+// ---------------------------------------------------------------------------
+// Asset Pipeline
+// ---------------------------------------------------------------------------
+
+model AssetJob {
+  id          String       @id @default(cuid())
+  model3DId   String
+  type        AssetJobType
+  status      JobStatus    @default(QUEUED)
+  priority    Int          @default(0)
+  input       Json?
+  output      Json?
+  error       String?
+  progress    Float        @default(0)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime     @default(now())
+
+  model3D   Model3D         @relation(fields: [model3DId], references: [id], onDelete: Cascade)
+  qaResults AssetQAResult[]
+}
+
+model AssetQAResult {
+  id         String     @id @default(cuid())
+  assetJobId String
+  checkName  String
+  passed     Boolean
+  severity   QASeverity
+  message    String?
+  details    Json?
+  createdAt  DateTime   @default(now())
+
+  assetJob AssetJob @relation(fields: [assetJobId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Cart & Orders
+// ---------------------------------------------------------------------------
+
+model CartItem {
+  id               String  @id @default(cuid())
+  userId           String
+  productVariantId String
+  sceneId          String?
+  quantity         Int     @default(1)
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+  scene          Scene?         @relation(fields: [sceneId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, productVariantId])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  status          OrderStatus @default(PENDING)
+  stripeSessionId String?     @unique
+  subtotal        Decimal
+  tax             Decimal
+  total           Decimal
+  currency        String      @default("USD")
+  metadata        Json?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items OrderItem[]
+}
+
+model OrderItem {
+  id               String  @id @default(cuid())
+  orderId          String
+  productVariantId String
+  quantity         Int
+  unitPrice        Decimal
+  totalPrice       Decimal
+  vendorName       String?
+  affiliateUrl     String?
+
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productVariant ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Sharing & Analytics
+// ---------------------------------------------------------------------------
+
+model ShareEvent {
+  id                 String         @id @default(cuid())
+  projectId          String
+  eventType          ShareEventType
+  visitorFingerprint String?
+  productVariantId   String?
+  createdAt          DateTime       @default(now())
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  productVariant ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+}
+
+// ---------------------------------------------------------------------------
+// Real-Time Collaboration
+// ---------------------------------------------------------------------------
+
+model CollabSession {
+  id         String              @id @default(cuid())
+  projectId  String
+  createdBy  String
+  status     CollabSessionStatus @default(ACTIVE)
+  maxEditors Int                 @default(20)
+  createdAt  DateTime            @default(now())
+  endedAt    DateTime?
+
+  project      Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  participants CollabParticipant[]
+}
+
+model CollabParticipant {
+  id          String     @id @default(cuid())
+  sessionId   String
+  userId      String?
+  displayName String
+  role        CollabRole @default(VIEWER)
+  joinedAt    DateTime   @default(now())
+  leftAt      DateTime?
+
+  session CollabSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// AI Chat
+// ---------------------------------------------------------------------------
+
+model AIChatMessage {
+  id          String   @id @default(cuid())
+  projectId   String
+  userId      String
+  role        ChatRole
+  content     String
+  toolCalls   Json?
+  toolResults Json?
+  createdAt   DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}

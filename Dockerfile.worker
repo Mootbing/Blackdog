@@ -1,0 +1,23 @@
+FROM nytimes/blender:4.0-cpu-ubuntu22.04
+
+RUN apt-get update && apt-get install -y \
+    curl \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y nodejs \
+    && npm install -g pnpm@9 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages/db ./packages/db
+COPY packages/types ./packages/types
+COPY packages/validators ./packages/validators
+COPY apps/worker ./apps/worker
+COPY scripts/blender ./scripts/blender
+
+RUN pnpm install --frozen-lockfile
+RUN pnpm --filter @milkdog/db db:generate
+RUN pnpm --filter @milkdog/worker build
+
+CMD ["node", "apps/worker/dist/index.js"]

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "pnpm turbo build --filter=@milkdog/web",
+  "outputDirectory": "apps/web/.next",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "ignoreCommand": "npx turbo-ignore",
+  "env": {
+    "NEXT_PUBLIC_API_URL": "@milkdog_api_url",
+    "NEXT_PUBLIC_APP_URL": "@milkdog_app_url",
+    "NEXT_PUBLIC_POSTHOG_KEY": "@milkdog_posthog_key",
+    "NEXT_PUBLIC_POSTHOG_HOST": "@milkdog_posthog_host"
+  },
+  "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": "${NEXT_PUBLIC_API_URL}/api/v1/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-XSS-Protection",
+          "value": "1; mode=block"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    }
+  ]
+}

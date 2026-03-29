@@ -1,0 +1,30 @@
+{
+  "name": "@milkdog/collab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@milkdog/db": "workspace:*",
+    "@milkdog/types": "workspace:*",
+    "@hocuspocus/server": "^2.13.6",
+    "@hocuspocus/extension-database": "^2.13.6",
+    "@hocuspocus/extension-redis": "^2.13.6",
+    "dotenv": "^16.4.7",
+    "ioredis": "^5.4.2",
+    "jsonwebtoken": "^9.0.2",
+    "yjs": "^13.6.20"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
