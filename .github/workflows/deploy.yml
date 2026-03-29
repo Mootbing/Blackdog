@@ -1,0 +1,120 @@
+name: Production Deploy
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm turbo build
+
+  deploy-frontend:
+    name: Deploy Frontend to Vercel
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pull Vercel environment information
+        run: npx vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build project
+        run: npx vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy to Vercel Production
+        run: npx vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+  deploy-api:
+    name: Deploy API
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # TODO: Replace with actual deployment to ECS/Cloud Run
+      # Example for ECS:
+      #   - Configure AWS credentials
+      #   - Build and push Docker image to ECR
+      #   - Update ECS task definition
+      #   - Deploy new ECS service revision
+      # Example for Cloud Run:
+      #   - Authenticate with Google Cloud
+      #   - Build container with Cloud Build
+      #   - Deploy to Cloud Run service
+      - name: Deploy API (placeholder)
+        run: |
+          echo "API deployment placeholder"
+          echo "Configure this step for your deployment target (ECS, Cloud Run, etc.)"
+          echo "Commit SHA: ${{ github.sha }}"
+
+  deploy-worker:
+    name: Deploy Worker
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # TODO: Replace with actual deployment
+      # Workers typically deploy to:
+      #   - ECS Fargate (long-running workers)
+      #   - AWS Lambda (event-driven workers)
+      #   - Cloud Run Jobs (batch workers)
+      - name: Deploy Worker (placeholder)
+        run: |
+          echo "Worker deployment placeholder"
+          echo "Configure this step for your deployment target"
+          echo "Commit SHA: ${{ github.sha }}"
