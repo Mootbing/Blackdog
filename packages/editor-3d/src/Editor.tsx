@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef } from 'react';
+import React, { Suspense, useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, Grid, Edges, useGLTF, Html, TransformControls } from '@react-three/drei';
@@ -421,7 +421,7 @@ function useFloorplanData(sceneState?: SceneState) {
   }, [sceneState]);
 }
 
-function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState }: {
+function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform }: {
   placedObjects: PlacedObject[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -431,12 +431,58 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   onMeasureClick: (point: [number, number, number]) => void;
   onDeleteMeasurement: (id: string) => void;
   sceneState?: SceneState;
+  transformMode: 'translate' | 'rotate' | 'scale';
+  onUpdateTransform: (id: string, pos: [number, number, number], rot: [number, number, number], scale: [number, number, number]) => void;
 }) {
   const handleBackgroundClick = useCallback(() => {
     onSelect(null);
   }, [onSelect]);
 
   const { rooms, walls, hasFloorplan } = useFloorplanData(sceneState);
+
+  // Track mesh refs for all placed objects so TransformControls can attach
+  const meshRefs = useRef<Map<string, THREE.Group>>(new Map());
+  const orbitRef = useRef<any>(null);
+  const transformRef = useRef<any>(null);
+
+  const meshRefCallback = useCallback((id: string, node: THREE.Group | null) => {
+    if (node) {
+      meshRefs.current.set(id, node);
+    } else {
+      meshRefs.current.delete(id);
+    }
+  }, []);
+
+  const selectedMesh = selectedId ? meshRefs.current.get(selectedId) ?? null : null;
+
+  // Disable OrbitControls while dragging the TransformControls gizmo
+  useEffect(() => {
+    const controls = transformRef.current;
+    if (!controls) return;
+    const onDraggingChanged = (event: { value: boolean }) => {
+      if (orbitRef.current) {
+        orbitRef.current.enabled = !event.value;
+      }
+    };
+    controls.addEventListener('dragging-changed', onDraggingChanged);
+    return () => {
+      controls.removeEventListener('dragging-changed', onDraggingChanged);
+    };
+  }, [selectedMesh]);
+
+  // When transform gizmo drag ends, update the object state
+  const handleTransformMouseUp = useCallback(() => {
+    if (!selectedId || !selectedMesh) return;
+    const pos = selectedMesh.position;
+    const rot = selectedMesh.rotation;
+    const scl = selectedMesh.scale;
+    onUpdateTransform(
+      selectedId,
+      [pos.x, pos.y, pos.z],
+      [rot.x, rot.y, rot.z],
+      [scl.x, scl.y, scl.z],
+    );
+  }, [selectedId, selectedMesh, onUpdateTransform]);
 
   return (
     <>
@@ -469,6 +515,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
         infiniteGrid
       />
       <OrbitControls
+        ref={orbitRef}
         makeDefault
         minPolarAngle={0.1}
         maxPolarAngle={Math.PI / 2 - 0.05}
@@ -477,6 +524,17 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
         enableDamping
         dampingFactor={0.1}
       />
+
+      {/* TransformControls gizmo — attaches to the selected object */}
+      {selectedMesh && (
+        <TransformControls
+          ref={transformRef}
+          object={selectedMesh}
+          mode={transformMode}
+          onMouseUp={handleTransformMouseUp}
+          showY={transformMode !== 'translate'}
+        />
+      )}
 
       {hasFloorplan ? (
         <>
@@ -504,6 +562,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
           obj={obj}
           selected={selectedId === obj.id}
           onSelect={onSelect}
+          meshRefCallback={meshRefCallback}
         />
       ))}
       {measureMode && (
@@ -847,6 +906,7 @@ export const Editor = React.memo(
     const [measureMode, setMeasureMode] = useState(false);
     const [pendingStart, setPendingStart] = useState<[number, number, number] | null>(null);
     const [chatOpen, setChatOpen] = useState(false);
+    const [transformMode, setTransformMode] = useState<'translate' | 'rotate' | 'scale'>('translate');
 
     // Compute actual room dimensions from sceneState
     const { computedWidth, computedDepth, roomNames } = useMemo(() => {
@@ -930,12 +990,28 @@ export const Editor = React.memo(
       setSelectedId((prev) => (prev === id ? null : prev));
     }, []);
 
-    // Delete key removes selected object
+    const handleUpdateTransform = useCallback(
+      (id: string, pos: [number, number, number], _rot: [number, number, number], _scale: [number, number, number]) => {
+        setPlacedObjects((prev) =>
+          prev.map((o) => (o.id === id ? { ...o, position: pos } : o)),
+        );
+      },
+      [],
+    );
+
+    // Keyboard shortcuts: Delete removes selected, W/E/R switch transform mode
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
+        // Ignore shortcuts when typing in an input/textarea
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
         if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
           handleRemoveObject(selectedId);
         }
+        if (e.key === 'w' || e.key === 'W') setTransformMode('translate');
+        if (e.key === 'e' || e.key === 'E') setTransformMode('rotate');
+        if (e.key === 'r' || e.key === 'R') setTransformMode('scale');
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
@@ -959,8 +1035,62 @@ export const Editor = React.memo(
             onMeasureClick={handleMeasureClick}
             onDeleteMeasurement={handleDeleteMeasurement}
             sceneState={sceneState}
+            transformMode={transformMode}
+            onUpdateTransform={handleUpdateTransform}
           />
         </Canvas>
+
+        {/* Transform mode toggle buttons */}
+        <div style={{
+          position: 'absolute',
+          top: 12,
+          left: 12,
+          display: 'flex',
+          gap: 4,
+          zIndex: 30,
+          pointerEvents: 'auto',
+        }}>
+          {([
+            { mode: 'translate' as const, label: 'Move', icon: (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 9l-3 3 3 3" /><path d="M9 5l3-3 3 3" /><path d="M15 19l-3 3-3-3" /><path d="M19 9l3 3-3 3" /><line x1="2" y1="12" x2="22" y2="12" /><line x1="12" y1="2" x2="12" y2="22" />
+              </svg>
+            )},
+            { mode: 'rotate' as const, label: 'Rotate', icon: (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21.5 2v6h-6" /><path d="M21.34 15.57a10 10 0 1 1-.57-8.38" />
+              </svg>
+            )},
+            { mode: 'scale' as const, label: 'Scale', icon: (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" y1="3" x2="14" y2="10" /><line x1="3" y1="21" x2="10" y2="14" />
+              </svg>
+            )},
+          ]).map(({ mode, label, icon }) => (
+            <button
+              key={mode}
+              onClick={() => setTransformMode(mode)}
+              title={label}
+              style={{
+                width: 36,
+                height: 36,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                border: 'none',
+                borderRadius: 6,
+                cursor: 'pointer',
+                background: transformMode === mode ? '#fff' : 'rgba(255,255,255,0.25)',
+                color: transformMode === mode ? '#1a1a2e' : '#fff',
+                boxShadow: transformMode === mode ? '0 2px 8px rgba(0,0,0,0.25)' : 'none',
+                transition: 'background 0.15s, color 0.15s',
+              }}
+            >
+              {icon}
+            </button>
+          ))}
+        </div>
+
         <BudgetBarOverlay
           placedObjects={placedObjects}
           budget={budget}
