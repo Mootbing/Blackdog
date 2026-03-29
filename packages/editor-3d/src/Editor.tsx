@@ -447,7 +447,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   onMeasureClick: (point: [number, number, number]) => void;
   onDeleteMeasurement: (id: string) => void;
   sceneState?: SceneState;
-  transformMode: 'translate' | 'rotate' | 'scale';
+  transformMode: 'translate' | 'rotate';
   onUpdateTransform: (id: string, pos: [number, number, number], rot: [number, number, number], scale: [number, number, number]) => void;
 }) {
   const handleBackgroundClick = useCallback(() => {
@@ -922,7 +922,7 @@ export const Editor = React.memo(
     const [measureMode, setMeasureMode] = useState(false);
     const [pendingStart, setPendingStart] = useState<[number, number, number] | null>(null);
     const [chatOpen, setChatOpen] = useState(false);
-    const [transformMode, setTransformMode] = useState<'translate' | 'rotate' | 'scale'>('translate');
+    const [transformMode, setTransformMode] = useState<'translate' | 'rotate'>('translate');
 
     // Compute actual room dimensions from sceneState
     const { computedWidth, computedDepth, roomNames } = useMemo(() => {
@@ -1031,7 +1031,6 @@ export const Editor = React.memo(
         }
         if (e.key === 'w' || e.key === 'W') setTransformMode('translate');
         if (e.key === 'e' || e.key === 'E') setTransformMode('rotate');
-        if (e.key === 'r' || e.key === 'R') setTransformMode('scale');
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
@@ -1079,11 +1078,6 @@ export const Editor = React.memo(
             { mode: 'rotate' as const, label: 'Rotate', icon: (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21.5 2v6h-6" /><path d="M21.34 15.57a10 10 0 1 1-.57-8.38" />
-              </svg>
-            )},
-            { mode: 'scale' as const, label: 'Scale', icon: (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" y1="3" x2="14" y2="10" /><line x1="3" y1="21" x2="10" y2="14" />
               </svg>
             )},
           ]).map(({ mode, label, icon }) => (
