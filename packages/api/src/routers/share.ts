@@ -2,7 +2,19 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import crypto from "node:crypto";
 import { router, publicProcedure, protectedProcedure } from "../trpc";
-import { trackEventSchema, getShareStatsSchema, idSchema } from "@blackdog/validators";
+import {
+  trackEventSchema,
+  getShareStatsSchema,
+  setEditPasswordSchema,
+  removeEditPasswordSchema,
+  verifyEditPasswordSchema,
+  idSchema,
+} from "@blackdog/validators";
+import {
+  hashEditPassword,
+  verifyEditPasswordHash,
+  generateEditToken,
+} from "../lib/editAccess";
 
 export const shareRouter = router({
   /**
@@ -187,6 +199,7 @@ export const shareRouter = router({
           thumbnail: true,
           budget: true,
           currency: true,
+          editPassword: true,
           scenes: {
             where: { isActive: true },
             orderBy: { version: "desc" },
@@ -301,9 +314,95 @@ export const shareRouter = router({
           thumbnail: project.thumbnail,
           budget: project.budget,
           currency: project.currency,
+          hasEditPassword: !!project.editPassword,
         },
         scene,
         items,
       };
+    }),
+
+  /**
+   * Set or update the edit password for a project.
+   * Generates a new editToken (invalidating any existing edit sessions).
+   */
+  setEditPassword: protectedProcedure
+    .input(setEditPasswordSchema)
+    .mutation(async ({ ctx, input }) => {
+      const project = await ctx.db.project.findUnique({
+        where: { id: input.projectId },
+        select: { userId: true },
+      });
+
+      if (!project) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
+      }
+      if (project.userId !== ctx.session.user.id) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Access denied" });
+      }
+
+      const hashed = hashEditPassword(input.password);
+      const editToken = generateEditToken();
+
+      await ctx.db.project.update({
+        where: { id: input.projectId },
+        data: { editPassword: hashed, editToken },
+      });
+
+      return { success: true };
+    }),
+
+  /**
+   * Remove the edit password (disables shared edit access).
+   */
+  removeEditPassword: protectedProcedure
+    .input(removeEditPasswordSchema)
+    .mutation(async ({ ctx, input }) => {
+      const project = await ctx.db.project.findUnique({
+        where: { id: input.projectId },
+        select: { userId: true },
+      });
+
+      if (!project) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
+      }
+      if (project.userId !== ctx.session.user.id) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Access denied" });
+      }
+
+      await ctx.db.project.update({
+        where: { id: input.projectId },
+        data: { editPassword: null, editToken: null },
+      });
+
+      return { success: true };
+    }),
+
+  /**
+   * Verify edit password for a shared project.
+   * Returns projectId + editToken on success.
+   */
+  verifyEditPassword: publicProcedure
+    .input(verifyEditPasswordSchema)
+    .mutation(async ({ ctx, input }) => {
+      const project = await ctx.db.project.findUnique({
+        where: { shareToken: input.shareToken },
+        select: { id: true, editPassword: true, editToken: true },
+      });
+
+      if (!project || !project.editPassword || !project.editToken) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Edit access not available for this project",
+        });
+      }
+
+      if (!verifyEditPasswordHash(input.password, project.editPassword)) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Incorrect password",
+        });
+      }
+
+      return { projectId: project.id, editToken: project.editToken };
     }),
 });

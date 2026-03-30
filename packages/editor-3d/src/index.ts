@@ -1,6 +1,6 @@
 // Main editor component
 export { Editor } from './Editor';
-export type { EditorProps, EditorHandle, PlacedObject, CollisionInfo } from './Editor';
+export type { EditorProps, EditorHandle, PlacedObject, CollisionInfo, EditorMode } from './Editor';
 
 // Store (for external access if needed)
 export { useEditorStore } from './store/editorStore';

@@ -11,6 +11,7 @@ import { SearchPanel } from "@/components/catalog/SearchPanel";
 import { LayersPanel } from "@/components/editor/LayersPanel";
 import { ShareDialog } from "@/components/share/ShareDialog";
 import { RenderCapture } from "@/components/editor/RenderCapture";
+import { VersionHistoryPanel } from "@/components/editor/VersionHistoryPanel";
 
 // ─── AI Chat Types ──────────────────────────────────────────────────────────────
 
@@ -64,10 +65,14 @@ export default function EditorPage({ params }: EditorPageProps) {
   const [sidebarTab, setSidebarTab] = useState<"search" | "ai">("search");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [layersOpen, setLayersOpen] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [measureMode, setMeasureMode] = useState(false);
   const [timeOfDay, setTimeOfDay] = useState(12);
   const [placedObjects, setPlacedObjects] = useState<PlacedObject[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const [editorKey, setEditorKey] = useState(0); // used to force re-mount after restore
 
   // Autosave status: "idle" | "saving" | "saved"
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
@@ -199,6 +204,20 @@ export default function EditorPage({ params }: EditorPageProps) {
   const handleObjectsChange = useCallback((objects: PlacedObject[]) => {
     setPlacedObjects(objects);
   }, []);
+
+  const handleUndoRedoChange = useCallback((undoable: boolean, redoable: boolean) => {
+    setCanUndo(undoable);
+    setCanRedo(redoable);
+  }, []);
+
+  const utils = trpc.useUtils();
+  const handleVersionRestore = useCallback((version: number) => {
+    // Invalidate project query to get the new active scene, then re-mount editor
+    utils.project.getById.invalidate({ id: projectId }).then(() => {
+      setEditorKey((k) => k + 1);
+      setHistoryOpen(false);
+    });
+  }, [projectId, utils]);
 
   const handleSelectObject = useCallback((id: string | null) => {
     editorRef.current?.selectObject(id);
@@ -392,8 +411,14 @@ export default function EditorPage({ params }: EditorPageProps) {
           </Tooltip>
 
           {/* Undo */}
-          <Tooltip content="Undo">
-            <Button variant="ghost" size="sm">
+          <Tooltip content="Undo (Ctrl+Z)">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => editorRef.current?.undo()}
+              disabled={!canUndo}
+              className={canUndo ? "" : "opacity-40"}
+            >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
               </svg>
@@ -401,10 +426,29 @@ export default function EditorPage({ params }: EditorPageProps) {
           </Tooltip>
 
           {/* Redo */}
-          <Tooltip content="Redo">
-            <Button variant="ghost" size="sm">
+          <Tooltip content="Redo (Ctrl+Shift+Z)">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => editorRef.current?.redo()}
+              disabled={!canRedo}
+              className={canRedo ? "" : "opacity-40"}
+            >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="m15 15 6-6m0 0-6-6m6 6H9a6 6 0 0 0 0 12h3" />
+              </svg>
+            </Button>
+          </Tooltip>
+
+          {/* Version History */}
+          <Tooltip content="Version History">
+            <Button
+              variant={historyOpen ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setHistoryOpen(!historyOpen)}
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
               </svg>
             </Button>
           </Tooltip>
@@ -527,11 +571,13 @@ export default function EditorPage({ params }: EditorPageProps) {
           onDragLeave={handleCanvasDragLeave}
         >
           <Editor
+            key={editorKey}
             ref={editorRef}
             projectId={projectId}
             sceneState={project.scenes?.[0]?.state as any}
             budget={project.budget ? Number(project.budget) : undefined}
             onObjectsChange={handleObjectsChange}
+            onUndoRedoChange={handleUndoRedoChange}
             timeOfDay={timeOfDay}
             onSave={(state) => {
               setSaveStatus("saving");
@@ -543,6 +589,17 @@ export default function EditorPage({ params }: EditorPageProps) {
             }}
           />
         </div>
+
+        {/* Version History Panel */}
+        {historyOpen && (
+          <div className="w-72 border-l border-border bg-white">
+            <VersionHistoryPanel
+              projectId={projectId}
+              onRestore={handleVersionRestore}
+              onClose={() => setHistoryOpen(false)}
+            />
+          </div>
+        )}
 
         {/* Right Sidebar - Search / AI Tabs */}
         {sidebarOpen && (

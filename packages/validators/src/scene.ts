@@ -35,3 +35,10 @@ export const versionHistorySchema = z.object({
 });
 
 export type VersionHistoryInput = z.infer<typeof versionHistorySchema>;
+
+export const loadVersionSchema = z.object({
+  projectId: z.string().cuid(),
+  version: z.number().int().positive(),
+});
+
+export type LoadVersionInput = z.infer<typeof loadVersionSchema>;

@@ -82,8 +82,14 @@ export {
 export {
   trackEventSchema,
   getShareStatsSchema,
+  setEditPasswordSchema,
+  removeEditPasswordSchema,
+  verifyEditPasswordSchema,
   type TrackEventInput,
   type GetShareStatsInput,
+  type SetEditPasswordInput,
+  type RemoveEditPasswordInput,
+  type VerifyEditPasswordInput,
 } from "./share";
 
 export {

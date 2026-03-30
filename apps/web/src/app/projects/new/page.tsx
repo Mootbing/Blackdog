@@ -378,10 +378,10 @@ export default function NewProjectPage() {
                 <Spinner size="sm" />
                 <div>
                   <p className="text-sm font-medium text-blue-900">
-                    AI is analyzing your floorplan...
+                    Analyzing your floorplan...
                   </p>
                   <p className="text-xs text-blue-700">
-                    Extracting rooms, walls, doors, and windows
+                    Detecting walls, rooms, and doors with computer vision
                   </p>
                 </div>
               </div>

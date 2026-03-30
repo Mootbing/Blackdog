@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef, type MutableRefObject } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
@@ -11,7 +11,7 @@ function SceneCapture() {
   _threeScene = scene;
   return null;
 }
-import { OrbitControls, Grid, Edges, useGLTF, Html, TransformControls } from '@react-three/drei';
+import { OrbitControls, PointerLockControls, Grid, Edges, Html, TransformControls } from '@react-three/drei';
 import type { SceneState } from '@blackdog/types';
 import { useEditorStore } from './store/editorStore';
 import { useCollisionDetection } from './collision/useCollisionDetection';
@@ -73,6 +73,10 @@ export interface EditorHandle {
   getScreenshot: () => string | null;
   getCollisions: () => CollisionInfo;
   exportOBJ: () => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
 }
 
 export interface EditorProps {
@@ -81,54 +85,10 @@ export interface EditorProps {
   onSave?: (state: SceneState) => void;
   budget?: number;
   onObjectsChange?: (objects: PlacedObject[]) => void;
+  onUndoRedoChange?: (canUndo: boolean, canRedo: boolean) => void;
   timeOfDay?: number;
 }
 
-// Renders an actual GLB model from Amazon's CDN
-function GlbModel({ url, dimensions, onClick, selected }: {
-  url: string;
-  dimensions: { width: number; height: number; depth: number };
-  onClick: (e: { stopPropagation: () => void }) => void;
-  selected: boolean;
-}) {
-  const { scene } = useGLTF(url);
-  const groupRef = useRef<THREE.Group>(null);
-
-  const clonedScene = React.useMemo(() => scene.clone(true), [scene]);
-
-  React.useEffect(() => {
-    if (!groupRef.current) return;
-    const box = new THREE.Box3().setFromObject(clonedScene);
-    const size = box.getSize(new THREE.Vector3());
-
-    const scaleX = size.x > 0 ? dimensions.width / size.x : 1;
-    const scaleY = size.y > 0 ? dimensions.height / size.y : 1;
-    const scaleZ = size.z > 0 ? dimensions.depth / size.z : 1;
-    const scale = Math.min(scaleX, scaleY, scaleZ);
-
-    clonedScene.scale.setScalar(scale);
-
-    const newBox = new THREE.Box3().setFromObject(clonedScene);
-    const newCenter = newBox.getCenter(new THREE.Vector3());
-    const newMin = newBox.min;
-
-    clonedScene.position.x -= newCenter.x;
-    clonedScene.position.z -= newCenter.z;
-    clonedScene.position.y -= newMin.y;
-  }, [clonedScene, dimensions]);
-
-  return (
-    <group ref={groupRef} onClick={onClick}>
-      <primitive object={clonedScene} />
-      {selected && (
-        <mesh>
-          <boxGeometry args={[dimensions.width, dimensions.height, dimensions.depth]} />
-          <meshBasicMaterial color="#facc15" wireframe transparent opacity={0.5} />
-        </mesh>
-      )}
-    </group>
-  );
-}
 
 function FallbackBox({ dimensions, color, thumbnail, onClick, selected }: {
   dimensions: { width: number; height: number; depth: number };
@@ -158,42 +118,6 @@ function FallbackBox({ dimensions, color, thumbnail, onClick, selected }: {
   );
 }
 
-function LoadingIndicator({ name }: { name: string }) {
-  return (
-    <Html center>
-      <div style={{
-        background: 'rgba(0,0,0,0.7)',
-        color: 'white',
-        padding: '4px 12px',
-        borderRadius: '6px',
-        fontSize: '11px',
-        whiteSpace: 'nowrap',
-      }}>
-        Loading {name}...
-      </div>
-    </Html>
-  );
-}
-
-class ModelErrorBoundary extends React.Component<
-  { children: React.ReactNode; fallback: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: React.ReactNode; fallback: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-  componentDidCatch() {
-    // Silently fall back to the outline box — model URL was unreachable
-  }
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
 
 function PlacedItem({ obj, selected, onSelect, meshRefCallback, isColliding }: {
   obj: PlacedObject;
@@ -226,20 +150,7 @@ function PlacedItem({ obj, selected, onSelect, meshRefCallback, isColliding }: {
 
   return (
     <group ref={setRef} position={[obj.position[0], obj.position[1], obj.position[2]]} rotation={obj.rotation ? [obj.rotation[0], obj.rotation[1], obj.rotation[2]] : undefined}>
-      {obj.modelUrl ? (
-        <ModelErrorBoundary fallback={fallback}>
-          <Suspense fallback={<LoadingIndicator name={obj.name} />}>
-            <GlbModel
-              url={obj.modelUrl}
-              dimensions={obj.dimensions}
-              onClick={handleClick}
-              selected={selected}
-            />
-          </Suspense>
-        </ModelErrorBoundary>
-      ) : (
-        fallback
-      )}
+      {fallback}
       {/* Collision indicator — red wireframe AABB + warning badge */}
       {isColliding && (
         <group>
@@ -495,7 +406,65 @@ function useFloorplanData(sceneState?: SceneState) {
   }, [sceneState]);
 }
 
-function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete, timeOfDay, collidingIds }: {
+export type EditorMode = 'edit' | 'review';
+
+// ─── First-Person Fly Controls for Review Mode ─────────────────────────────────
+
+function ReviewControls({ onUnlock }: { onUnlock?: () => void }) {
+  const { camera } = useThree();
+  const controlsRef = useRef<any>(null);
+  const keysPressed = useRef<Set<string>>(new Set());
+  const speed = 5;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      keysPressed.current.add(e.code);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysPressed.current.delete(e.code);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      keysPressed.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    const handleUnlock = () => onUnlock?.();
+    controls.addEventListener('unlock', handleUnlock);
+    return () => controls.removeEventListener('unlock', handleUnlock);
+  }, [onUnlock]);
+
+  useFrame((_, delta) => {
+    if (!controlsRef.current?.isLocked) return;
+    const keys = keysPressed.current;
+    const direction = new THREE.Vector3();
+
+    if (keys.has('KeyW')) direction.z -= 1;
+    if (keys.has('KeyS')) direction.z += 1;
+    if (keys.has('KeyA')) direction.x -= 1;
+    if (keys.has('KeyD')) direction.x += 1;
+
+    const yMove =
+      (keys.has('Space') ? 1 : 0) +
+      (keys.has('ShiftLeft') || keys.has('ShiftRight') ? -1 : 0);
+
+    direction.normalize().multiplyScalar(speed * delta);
+    direction.applyQuaternion(camera.quaternion);
+    direction.y = yMove * speed * delta;
+
+    camera.position.add(direction);
+  });
+
+  return <PointerLockControls ref={controlsRef} />;
+}
+
+function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete, timeOfDay, collidingIds, editorMode, onPointerUnlock, onTransformStart }: {
   placedObjects: PlacedObject[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -511,6 +480,9 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   onFocusComplete: () => void;
   timeOfDay: number;
   collidingIds: Set<string>;
+  editorMode: EditorMode;
+  onPointerUnlock: () => void;
+  onTransformStart?: () => void;
 }) {
   const handleBackgroundClick = useCallback(() => {
     onSelect(null);
@@ -578,12 +550,15 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
       if (orbitRef.current) {
         orbitRef.current.enabled = !event.value;
       }
+      if (event.value && onTransformStart) {
+        onTransformStart();
+      }
     };
     controls.addEventListener('dragging-changed', onDraggingChanged);
     return () => {
       controls.removeEventListener('dragging-changed', onDraggingChanged);
     };
-  }, [selectedMesh]);
+  }, [selectedMesh, onTransformStart]);
 
   // When transform gizmo drag ends, update the object state
   const handleTransformMouseUp = useCallback(() => {
@@ -644,40 +619,48 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
       />
       <hemisphereLight args={['#b1e1ff', '#b97a20', 0.3]} />
 
-      <Grid
-        args={[40, 40]}
-        position={[0, -0.005, 0]}
-        cellSize={1}
-        cellThickness={0.5}
-        cellColor="#c0c0c0"
-        sectionSize={5}
-        sectionThickness={1}
-        sectionColor="#999999"
-        fadeDistance={30}
-        fadeStrength={1}
-        infiniteGrid
-      />
-      <OrbitControls
-        ref={orbitRef}
-        makeDefault
-        minPolarAngle={0.1}
-        maxPolarAngle={Math.PI / 2 - 0.05}
-        minDistance={1}
-        maxDistance={50}
-        enableDamping
-        dampingFactor={0.1}
-      />
-
-      {/* TransformControls gizmo — attaches to the selected object */}
-      {selectedMesh && (
-        <TransformControls
-          ref={transformRef}
-          object={selectedMesh}
-          mode={transformMode}
-          onMouseUp={handleTransformMouseUp}
-          showY={transformMode !== 'translate'}
-          rotationSnap={Math.PI / 18}
+      {editorMode === 'edit' && (
+        <Grid
+          args={[40, 40]}
+          position={[0, -0.005, 0]}
+          cellSize={1}
+          cellThickness={0.5}
+          cellColor="#c0c0c0"
+          sectionSize={5}
+          sectionThickness={1}
+          sectionColor="#999999"
+          fadeDistance={30}
+          fadeStrength={1}
+          infiniteGrid
         />
+      )}
+
+      {editorMode === 'edit' ? (
+        <>
+          <OrbitControls
+            ref={orbitRef}
+            makeDefault
+            minPolarAngle={0.1}
+            maxPolarAngle={Math.PI / 2 - 0.05}
+            minDistance={1}
+            maxDistance={50}
+            enableDamping
+            dampingFactor={0.1}
+          />
+          {/* TransformControls gizmo — attaches to the selected object */}
+          {selectedMesh && (
+            <TransformControls
+              ref={transformRef}
+              object={selectedMesh}
+              mode={transformMode}
+              onMouseUp={handleTransformMouseUp}
+              showY={transformMode !== 'translate'}
+              rotationSnap={Math.PI / 18}
+            />
+          )}
+        </>
+      ) : (
+        <ReviewControls onUnlock={onPointerUnlock} />
       )}
 
       {hasFloorplan ? (
@@ -710,11 +693,11 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
           isColliding={collidingIds.has(obj.id)}
         />
       ))}
-      {measureMode && (
+      {editorMode === 'edit' && measureMode && (
         <MeasureClickPlane onMeasureClick={onMeasureClick} />
       )}
-      {pendingStart && <MeasurePendingPoint point={pendingStart} />}
-      {measurements.map((m) => (
+      {editorMode === 'edit' && pendingStart && <MeasurePendingPoint point={pendingStart} />}
+      {editorMode === 'edit' && measurements.map((m) => (
         <MeasurementDisplay key={m.id} measurement={m} onDelete={onDeleteMeasurement} />
       ))}
     </>
@@ -1144,7 +1127,7 @@ function ChatPanel({
 
 export const Editor = React.memo(
   forwardRef<EditorHandle, EditorProps>(function Editor(
-    { projectId, sceneState, onSave, budget, onObjectsChange, timeOfDay = 14 },
+    { projectId, sceneState, onSave, budget, onObjectsChange, onUndoRedoChange, timeOfDay = 14 },
     ref,
   ) {
     const initializedRef = useRef(false);
@@ -1155,6 +1138,49 @@ export const Editor = React.memo(
     const [pendingStart, setPendingStart] = useState<[number, number, number] | null>(null);
     const [transformMode, setTransformMode] = useState<'translate' | 'rotate'>('translate');
     const [focusObjectId, setFocusObjectId] = useState<string | null>(null);
+    const [editorMode, setEditorMode] = useState<EditorMode>('edit');
+    const [pointerLocked, setPointerLocked] = useState(false);
+
+    // ── Undo / Redo (snapshot-based) ──────────────────────────────────
+    const undoStackRef = useRef<PlacedObject[][]>([]);
+    const redoStackRef = useRef<PlacedObject[][]>([]);
+    const placedObjectsRef = useRef<PlacedObject[]>([]);
+    const isUndoRedoRef = useRef(false);
+
+    // Keep ref in sync on every render
+    placedObjectsRef.current = placedObjects;
+
+    const notifyUndoRedo = useCallback(() => {
+      onUndoRedoChange?.(undoStackRef.current.length > 0, redoStackRef.current.length > 0);
+    }, [onUndoRedoChange]);
+
+    const pushCheckpoint = useCallback(() => {
+      undoStackRef.current = [...undoStackRef.current.slice(-99), [...placedObjectsRef.current]];
+      redoStackRef.current = [];
+      notifyUndoRedo();
+    }, [notifyUndoRedo]);
+
+    const handleUndo = useCallback(() => {
+      if (undoStackRef.current.length === 0) return;
+      const current = [...placedObjectsRef.current];
+      const prev = undoStackRef.current.pop()!;
+      redoStackRef.current.push(current);
+      isUndoRedoRef.current = true;
+      setPlacedObjects(prev);
+      notifyUndoRedo();
+      requestAnimationFrame(() => { isUndoRedoRef.current = false; });
+    }, [notifyUndoRedo]);
+
+    const handleRedo = useCallback(() => {
+      if (redoStackRef.current.length === 0) return;
+      const current = [...placedObjectsRef.current];
+      const next = redoStackRef.current.pop()!;
+      undoStackRef.current.push(current);
+      isUndoRedoRef.current = true;
+      setPlacedObjects(next);
+      notifyUndoRedo();
+      requestAnimationFrame(() => { isUndoRedoRef.current = false; });
+    }, [notifyUndoRedo]);
 
     // Compute actual room dimensions from sceneState
     const { computedWidth, computedDepth, roomNames } = useMemo(() => {
@@ -1207,8 +1233,9 @@ export const Editor = React.memo(
     const [placingGhost, setPlacingGhost] = useState<PlacedObject | null>(null);
 
     const placeProduct = useCallback((obj: PlacedObject) => {
+      pushCheckpoint();
       setPlacedObjects((prev) => [...prev, obj]);
-    }, []);
+    }, [pushCheckpoint]);
 
     const startPlacing = useCallback((obj: PlacedObject) => {
       setPlacingGhost(obj);
@@ -1260,9 +1287,10 @@ export const Editor = React.memo(
     }, []);
 
     const handleRemoveObject = useCallback((id: string) => {
+      pushCheckpoint();
       setPlacedObjects((prev) => prev.filter((o) => o.id !== id));
       setSelectedId((prev) => (prev === id ? null : prev));
-    }, []);
+    }, [pushCheckpoint]);
 
     useImperativeHandle(ref, () => ({
       placeProduct,
@@ -1327,7 +1355,11 @@ export const Editor = React.memo(
         a.click();
         URL.revokeObjectURL(url);
       },
-    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth, handleRemoveObject, sceneState, collisions]);
+      undo: handleUndo,
+      redo: handleRedo,
+      canUndo: () => undoStackRef.current.length > 0,
+      canRedo: () => redoStackRef.current.length > 0,
+    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth, handleRemoveObject, sceneState, collisions, handleUndo, handleRedo]);
 
     const handleUpdateTransform = useCallback(
       (id: string, pos: [number, number, number], rot: [number, number, number], _scale: [number, number, number]) => {
@@ -1338,13 +1370,27 @@ export const Editor = React.memo(
       [],
     );
 
-    // Keyboard shortcuts: Delete removes selected, W/E/R switch transform mode
+    // Keyboard shortcuts: Delete removes selected, W/E/R switch transform mode, Ctrl+Z/Y undo/redo
     useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
         // Ignore shortcuts when typing in an input/textarea
         const tag = (e.target as HTMLElement)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
+        // Undo: Ctrl+Z / Cmd+Z
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === 'z') {
+          e.preventDefault();
+          handleUndo();
+          return;
+        }
+        // Redo: Ctrl+Shift+Z / Cmd+Shift+Z or Ctrl+Y / Cmd+Y
+        if ((e.ctrlKey || e.metaKey) && (e.shiftKey && e.key === 'z' || e.key === 'y')) {
+          e.preventDefault();
+          handleRedo();
+          return;
+        }
+
+        if (editorMode !== 'edit') return;
         if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
           handleRemoveObject(selectedId);
         }
@@ -1353,7 +1399,7 @@ export const Editor = React.memo(
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [selectedId, handleRemoveObject]);
+    }, [selectedId, handleRemoveObject, handleUndo, handleRedo, editorMode]);
 
     return (
       <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: '400px' }}>
@@ -1379,8 +1425,11 @@ export const Editor = React.memo(
             onFocusComplete={() => setFocusObjectId(null)}
             timeOfDay={timeOfDay}
             collidingIds={collidingIds}
+            editorMode={editorMode}
+            onPointerUnlock={() => setPointerLocked(false)}
+            onTransformStart={pushCheckpoint}
           />
-          {placingGhost && (
+          {editorMode === 'edit' && placingGhost && (
             <GhostPlacement
               ghost={placingGhost}
               onPlace={(pos) => {
@@ -1392,57 +1441,177 @@ export const Editor = React.memo(
           )}
         </Canvas>
 
-        {/* Transform mode toggle buttons */}
+        {/* Top toolbar: mode toggle + transform tools */}
         <div style={{
           position: 'absolute',
           top: 12,
           left: 12,
           display: 'flex',
-          gap: 4,
+          gap: 8,
           zIndex: 30,
           pointerEvents: 'auto',
         }}>
-          {([
-            { mode: 'translate' as const, label: 'Move', icon: (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 9l-3 3 3 3" /><path d="M9 5l3-3 3 3" /><path d="M15 19l-3 3-3-3" /><path d="M19 9l3 3-3 3" /><line x1="2" y1="12" x2="22" y2="12" /><line x1="12" y1="2" x2="12" y2="22" />
-              </svg>
-            )},
-            { mode: 'rotate' as const, label: 'Rotate', icon: (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21.5 2v6h-6" /><path d="M21.34 15.57a10 10 0 1 1-.57-8.38" />
-              </svg>
-            )},
-          ]).map(({ mode, label, icon }) => (
-            <button
-              key={mode}
-              onClick={() => setTransformMode(mode)}
-              title={label}
-              style={{
-                width: 36,
-                height: 36,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                border: 'none',
-                borderRadius: 6,
-                cursor: 'pointer',
-                background: transformMode === mode ? '#fff' : 'rgba(0,0,0,0.06)',
-                color: transformMode === mode ? '#1a1a2e' : '#555',
-                boxShadow: transformMode === mode ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
-                transition: 'background 0.15s, color 0.15s',
-              }}
-            >
-              {icon}
-            </button>
-          ))}
+          {/* Mode toggle */}
+          <div style={{
+            display: 'flex',
+            background: 'rgba(255,255,255,0.95)',
+            borderRadius: 8,
+            overflow: 'hidden',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+          }}>
+            {([
+              { mode: 'edit' as EditorMode, label: 'Edit', icon: (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+              )},
+              { mode: 'review' as EditorMode, label: 'Review', icon: (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
+                </svg>
+              )},
+            ]).map(({ mode, label, icon }) => (
+              <button
+                key={mode}
+                onClick={() => {
+                  setEditorMode(mode);
+                  if (mode === 'edit') {
+                    setPointerLocked(false);
+                    setSelectedId(null);
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '8px 14px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  fontWeight: editorMode === mode ? 600 : 400,
+                  background: editorMode === mode ? '#222' : 'transparent',
+                  color: editorMode === mode ? '#fff' : '#555',
+                  transition: 'all 0.15s',
+                }}
+              >
+                {icon}
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Transform tools — only in edit mode */}
+          {editorMode === 'edit' && (
+            <div style={{ display: 'flex', gap: 4 }}>
+              {([
+                { mode: 'translate' as const, label: 'Move (W)', icon: (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 9l-3 3 3 3" /><path d="M9 5l3-3 3 3" /><path d="M15 19l-3 3-3-3" /><path d="M19 9l3 3-3 3" /><line x1="2" y1="12" x2="22" y2="12" /><line x1="12" y1="2" x2="12" y2="22" />
+                  </svg>
+                )},
+                { mode: 'rotate' as const, label: 'Rotate (E)', icon: (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21.5 2v6h-6" /><path d="M21.34 15.57a10 10 0 1 1-.57-8.38" />
+                  </svg>
+                )},
+              ]).map(({ mode, label, icon }) => (
+                <button
+                  key={mode}
+                  onClick={() => setTransformMode(mode)}
+                  title={label}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: 'none',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    background: transformMode === mode ? '#fff' : 'rgba(0,0,0,0.06)',
+                    color: transformMode === mode ? '#1a1a2e' : '#555',
+                    boxShadow: transformMode === mode ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
+                    transition: 'background 0.15s, color 0.15s',
+                  }}
+                >
+                  {icon}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <BudgetBarOverlay
-          placedObjects={placedObjects}
-          budget={budget}
-          onFocus={setFocusObjectId}
-        />
+        {/* Review mode overlay — crosshair + instructions */}
+        {editorMode === 'review' && (
+          <>
+            {/* Crosshair */}
+            <div style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              zIndex: 35,
+              pointerEvents: 'none',
+              opacity: pointerLocked ? 0.6 : 0,
+              transition: 'opacity 0.2s',
+            }}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5">
+                <line x1="12" y1="4" x2="12" y2="10" />
+                <line x1="12" y1="14" x2="12" y2="20" />
+                <line x1="4" y1="12" x2="10" y2="12" />
+                <line x1="14" y1="12" x2="20" y2="12" />
+              </svg>
+            </div>
+
+            {/* Instructions — shown when pointer is NOT locked */}
+            {!pointerLocked && (
+              <div
+                onClick={() => {
+                  const canvas = document.querySelector('canvas');
+                  if (canvas) {
+                    canvas.requestPointerLock();
+                    setPointerLocked(true);
+                  }
+                }}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: 34,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: 'rgba(0,0,0,0.4)',
+                  cursor: 'pointer',
+                }}
+              >
+                <div style={{
+                  background: 'rgba(0,0,0,0.85)',
+                  color: '#fff',
+                  padding: '24px 36px',
+                  borderRadius: 12,
+                  textAlign: 'center',
+                  fontSize: 14,
+                  lineHeight: 1.7,
+                  maxWidth: 340,
+                }}>
+                  <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>Review Mode</div>
+                  <div>Click anywhere to look around</div>
+                  <div style={{ fontSize: 12, color: '#aaa', marginTop: 8 }}>
+                    <b>WASD</b> move &nbsp; <b>Space</b> up &nbsp; <b>Shift</b> down &nbsp; <b>ESC</b> unlock
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {editorMode === 'edit' && (
+          <BudgetBarOverlay
+            placedObjects={placedObjects}
+            budget={budget}
+            onFocus={setFocusObjectId}
+          />
+        )}
 
       </div>
     );

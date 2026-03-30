@@ -113,7 +113,10 @@ class BinaryImage {
 
 function otsuThreshold(data: Uint8Array): number {
   const hist = new Float64Array(256);
-  for (let i = 0; i < data.length; i++) hist[data[i]!]++;
+  for (let i = 0; i < data.length; i++) {
+    // data[i] is always 0-255 for Uint8Array, hist is 256 wide — both in bounds
+    hist[data[i]!] = hist[data[i]!]! + 1;
+  }
 
   const total = data.length;
   let sumAll = 0;

@@ -41,14 +41,14 @@ export async function POST(req: NextRequest) {
     }
 
     const arrayBuffer = await imageFile.arrayBuffer();
-    let imageBuffer = Buffer.from(arrayBuffer);
+    let imageBuffer: Buffer<ArrayBuffer> = Buffer.from(arrayBuffer);
 
     // If SVG, rasterise to PNG first so the CV pipeline can process it
     const isSvg =
       imageFile.type === "image/svg+xml" ||
       imageFile.name.match(/\.svg$/i);
     if (isSvg) {
-      imageBuffer = await sharp(imageBuffer).png().toBuffer();
+      imageBuffer = await sharp(imageBuffer).png().toBuffer() as Buffer<ArrayBuffer>;
     }
 
     const parsed = await parseFloorplanImage(imageBuffer);

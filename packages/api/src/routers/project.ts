@@ -1,13 +1,14 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { Prisma } from "@blackdog/db";
-import { router, protectedProcedure } from "../trpc";
+import { router, publicProcedure, protectedProcedure } from "../trpc";
 import {
   createProjectSchema,
   updateProjectSchema,
   paginationSchema,
   idSchema,
 } from "@blackdog/validators";
+import { assertEditToken } from "../lib/editAccess";
 
 export const projectRouter = router({
   /**
@@ -257,5 +258,44 @@ export const projectRouter = router({
           ...(input.currency && { currency: input.currency }),
         },
       });
+    }),
+
+  /**
+   * Get a project by ID using an edit token (no auth required).
+   */
+  getByEditToken: publicProcedure
+    .input(z.object({ id: z.string(), editToken: z.string() }))
+    .query(async ({ ctx, input }) => {
+      await assertEditToken(ctx.db, input.id, input.editToken);
+
+      const project = await ctx.db.project.findUnique({
+        where: { id: input.id },
+        include: {
+          scenes: {
+            where: { isActive: true },
+            orderBy: { version: "desc" },
+            take: 1,
+          },
+        },
+      });
+
+      if (!project) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
+      }
+
+      return project;
+    }),
+
+  /**
+   * Update a project using an edit token (no auth required).
+   */
+  updateByEditToken: publicProcedure
+    .input(
+      z.object({ id: z.string(), editToken: z.string() }).merge(updateProjectSchema),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { id, editToken, ...data } = input;
+      await assertEditToken(ctx.db, id, editToken);
+      return ctx.db.project.update({ where: { id }, data });
     }),
 });

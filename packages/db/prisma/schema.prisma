@@ -129,6 +129,8 @@ model Project {
   currency        String    @default("USD")
   shareToken      String?   @unique
   shareCreatedAt  DateTime?
+  editPassword    String?
+  editToken       String?   @unique
   elevatorWidth   Float?
   elevatorDepth   Float?
   elevatorHeight  Float?
