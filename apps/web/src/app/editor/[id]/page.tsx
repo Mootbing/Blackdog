@@ -438,6 +438,19 @@ export default function EditorPage({ params }: EditorPageProps) {
               disabled={saveMutation.isPending || saveByTokenMutation.isPending}
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
+              </svg>
+            </Button>
+          </Tooltip>
+
+          {/* Download GLB */}
+          <Tooltip content="Download 3D Scene (.glb)">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => editorRef.current?.exportGLTF()}
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
               </svg>
             </Button>
@@ -527,19 +540,6 @@ export default function EditorPage({ params }: EditorPageProps) {
           {/* AI Render */}
           <RenderCapture editorRef={editorRef} />
 
-          {/* Export OBJ */}
-          <Tooltip content="Export OBJ">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => editorRef.current?.exportOBJ()}
-            >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-              </svg>
-            </Button>
-          </Tooltip>
-
           {/* Share (owner only) */}
           {!isEditTokenMode && (
             <Tooltip content="Share">
@@ -587,7 +587,7 @@ export default function EditorPage({ params }: EditorPageProps) {
       <div className="flex flex-1 overflow-hidden">
         {/* Left Sidebar - Layers */}
         {layersOpen && (
-          <div className="w-64 border-r border-border bg-white">
+          <div className="w-64 shrink-0 border-r border-border bg-white">
             <LayersPanel
               placedObjects={placedObjects}
               sceneState={project.scenes?.[0]?.state as any}
@@ -600,7 +600,7 @@ export default function EditorPage({ params }: EditorPageProps) {
 
         {/* 3D Editor Canvas */}
         <div
-          className="flex-1"
+          className="min-w-0 flex-1"
           onDragEnter={handleCanvasDragEnter}
           onDragOver={handleCanvasDragOver}
           onDrop={handleCanvasDrop}
@@ -628,7 +628,7 @@ export default function EditorPage({ params }: EditorPageProps) {
 
         {/* Version History Panel */}
         {historyOpen && (
-          <div className="w-72 border-l border-border bg-white">
+          <div className="w-72 shrink-0 border-l border-border bg-white">
             <VersionHistoryPanel
               projectId={projectId}
               onRestore={handleVersionRestore}
@@ -639,7 +639,7 @@ export default function EditorPage({ params }: EditorPageProps) {
 
         {/* Right Sidebar - Search / AI Tabs */}
         {sidebarOpen && (
-          <div className="flex w-80 flex-col border-l border-border bg-white">
+          <div className="flex w-80 shrink-0 flex-col border-l border-border bg-white">
             {/* Tab Bar */}
             <div className="flex border-b border-border">
               <button

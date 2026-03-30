@@ -1,18 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
-import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { useModelPreloader, type ModelEntry } from './hooks/useModelPreloader';
 import { LiveModel } from './objects/LiveModel';
 
-// Module-level ref to capture the Three.js scene from inside the Canvas
-let _threeScene: THREE.Scene | null = null;
-
-function SceneCapture() {
-  const { scene } = useThree();
-  _threeScene = scene;
-  return null;
-}
 import { OrbitControls, PointerLockControls, Grid, Edges, Html, TransformControls } from '@react-three/drei';
 import type { SceneState } from '@blackdog/types';
 import { useEditorStore } from './store/editorStore';
@@ -74,7 +66,7 @@ export interface EditorHandle {
   getSceneState: () => any;
   getScreenshot: () => string | null;
   getCollisions: () => CollisionInfo;
-  exportOBJ: () => void;
+  exportGLTF: () => Promise<void>;
   undo: () => void;
   redo: () => void;
   canUndo: () => boolean;
@@ -667,7 +659,6 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
 
   return (
     <>
-      <SceneCapture />
       <ambientLight intensity={ambientIntensity} />
       <directionalLight
         position={sunPosition}
@@ -1422,15 +1413,120 @@ export const Editor = React.memo(
         tCtx.drawImage(off, 0, 0, thumbW, thumbH);
         return thumb.toDataURL('image/jpeg', 0.7);
       },
-      exportOBJ: () => {
-        if (!_threeScene) return;
-        const exporter = new OBJExporter();
-        const result = exporter.parse(_threeScene);
-        const blob = new Blob([result], { type: 'text/plain' });
+      exportGLTF: async () => {
+        // Trigger preload in case models haven't loaded yet
+        modelPreloader.preloadAll();
+
+        const exportScene = new THREE.Scene();
+
+        // ── Walls & room floors from floorplan ──
+        const state = sceneState as any;
+        let hasFloorplan = false;
+
+        if (state?.rooms && Array.isArray(state.rooms)) {
+          for (const room of state.rooms) {
+            if (room.boundaryPolygon && Array.isArray(room.boundaryPolygon) && room.boundaryPolygon.length >= 3) {
+              hasFloorplan = true;
+              const shape = new THREE.Shape();
+              const pts = room.boundaryPolygon as { x: number; z: number }[];
+              shape.moveTo(pts[0]!.x, pts[0]!.z);
+              for (let i = 1; i < pts.length; i++) {
+                shape.lineTo(pts[i]!.x, pts[i]!.z);
+              }
+              shape.closePath();
+              const geo = new THREE.ShapeGeometry(shape);
+              const mat = new THREE.MeshStandardMaterial({ color: 0xf5e6d3, side: THREE.DoubleSide });
+              const mesh = new THREE.Mesh(geo, mat);
+              mesh.rotation.x = -Math.PI / 2;
+              mesh.position.y = -0.01;
+              exportScene.add(mesh);
+            }
+          }
+        }
+
+        if (state?.wallSegments && Array.isArray(state.wallSegments)) {
+          for (const wall of state.wallSegments) {
+            if (!wall.start || !wall.end) continue;
+            const dx = wall.end.x - wall.start.x;
+            const dz = wall.end.z - wall.start.z;
+            const len = Math.sqrt(dx * dx + dz * dz);
+            if (len < 0.01) continue;
+            const angle = Math.atan2(dz, dx);
+            const h = wall.height ?? 2.8;
+            const t = wall.thickness ?? 0.15;
+            const geo = new THREE.BoxGeometry(len, h, t);
+            const mat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set((wall.start.x + wall.end.x) / 2, h / 2, (wall.start.z + wall.end.z) / 2);
+            mesh.rotation.y = -angle;
+            exportScene.add(mesh);
+          }
+        }
+
+        // ── Ground plane (if no floorplan rooms) ──
+        if (!hasFloorplan) {
+          const geo = new THREE.PlaneGeometry(20, 20);
+          const mat = new THREE.MeshStandardMaterial({ color: 0xf5f5f0 });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.rotation.x = -Math.PI / 2;
+          exportScene.add(mesh);
+        }
+
+        // ── Placed objects: live model if available, fallback box otherwise ──
+        for (const obj of placedObjects) {
+          const group = new THREE.Group();
+          group.position.set(obj.position[0], obj.position[1], obj.position[2]);
+          if (obj.rotation) group.rotation.set(obj.rotation[0], obj.rotation[1], obj.rotation[2]);
+
+          const preloaded = modelPreloader.models.get(obj.id);
+          if (preloaded) {
+            // Clone and scale the model the same way LiveModel does
+            const cloned = preloaded.gltf.scene.clone(true);
+            const box = new THREE.Box3().setFromObject(cloned);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+
+            const sx = size.x > 0.001 ? obj.dimensions.width / size.x : 1;
+            const sy = size.y > 0.001 ? obj.dimensions.height / size.y : 1;
+            const sz = size.z > 0.001 ? obj.dimensions.depth / size.z : 1;
+            const uniformScale = Math.min(sx, sy, sz);
+
+            const center = new THREE.Vector3();
+            box.getCenter(center);
+
+            const inner = new THREE.Group();
+            inner.position.set(
+              -center.x * uniformScale,
+              -box.min.y * uniformScale,
+              -center.z * uniformScale,
+            );
+            inner.scale.set(uniformScale, uniformScale, uniformScale);
+            inner.add(cloned);
+            group.add(inner);
+          } else {
+            // Fallback: colored box matching the object dimensions
+            const { width, height, depth } = obj.dimensions;
+            const geo = new THREE.BoxGeometry(width, height, depth);
+            const mat = new THREE.MeshStandardMaterial({
+              color: new THREE.Color(obj.color),
+              transparent: true,
+              opacity: 0.85,
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.y = height / 2;
+            group.add(mesh);
+          }
+
+          exportScene.add(group);
+        }
+
+        const exporter = new GLTFExporter();
+        const gltfData = await exporter.parseAsync(exportScene, { binary: true });
+        const blob = new Blob([gltfData as ArrayBuffer], { type: 'model/gltf-binary' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'scene.obj';
+        a.download = 'scene.glb';
         a.click();
         URL.revokeObjectURL(url);
       },
@@ -1438,7 +1534,7 @@ export const Editor = React.memo(
       redo: handleRedo,
       canUndo: () => undoStackRef.current.length > 0,
       canRedo: () => redoStackRef.current.length > 0,
-    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth, handleRemoveObject, sceneState, collisions, handleUndo, handleRedo]);
+    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth, handleRemoveObject, sceneState, collisions, handleUndo, handleRedo, modelPreloader.models]);
 
     const handleUpdateTransform = useCallback(
       (id: string, pos: [number, number, number], rot: [number, number, number], _scale: [number, number, number]) => {
