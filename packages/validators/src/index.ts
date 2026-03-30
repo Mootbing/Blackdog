@@ -18,11 +18,13 @@ export {
   rollbackSchema,
   loadSceneSchema,
   versionHistorySchema,
+  loadVersionSchema,
   type SaveSceneInput,
   type AutosaveSceneInput,
   type RollbackInput,
   type LoadSceneInput,
   type VersionHistoryInput,
+  type LoadVersionInput,
 } from "./scene";
 
 export {

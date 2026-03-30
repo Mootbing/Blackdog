@@ -154,7 +154,7 @@ export function VersionHistoryPanel({ projectId, onRestore, onClose }: VersionHi
                     >
                       {isRestoring ? (
                         <span className="flex items-center gap-1">
-                          <Spinner size="xs" />
+                          <Spinner size="sm" />
                           Restoring...
                         </span>
                       ) : (

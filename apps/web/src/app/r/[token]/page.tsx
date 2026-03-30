@@ -2,9 +2,10 @@
 
 import { use, useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { Button, Spinner, Badge } from "@blackdog/ui";
+import { Button, Spinner, Badge, Input } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 
 // ---------------------------------------------------------------------------
@@ -56,12 +57,14 @@ interface SharedRoomPageProps {
 
 export default function SharedRoomPage({ params }: SharedRoomPageProps) {
   const { token } = use(params);
+  const router = useRouter();
 
   const { data, isLoading, error } = trpc.share.getSharedRoom.useQuery({
     shareToken: token,
   });
 
   const trackEvent = trpc.share.trackEvent.useMutation();
+  const verifyEditPassword = trpc.share.verifyEditPassword.useMutation();
 
   // Track VIEW event once on load
   const tracked = useRef(false);
@@ -78,12 +81,35 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editPassword, setEditPassword] = useState("");
+  const [editError, setEditError] = useState("");
 
   const handleCopyLink = useCallback(() => {
     void navigator.clipboard.writeText(window.location.href);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }, []);
+
+  const handleEditSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!editPassword.trim()) return;
+      setEditError("");
+      verifyEditPassword.mutate(
+        { shareToken: token, password: editPassword },
+        {
+          onSuccess: (result) => {
+            router.push(`/editor/${result.projectId}?editToken=${result.editToken}`);
+          },
+          onError: (err) => {
+            setEditError(err.message === "Incorrect password" ? "Incorrect password" : "Could not verify password");
+          },
+        },
+      );
+    },
+    [editPassword, token, verifyEditPassword, router],
+  );
 
   // ---- Loading state ----
   if (isLoading) {
@@ -149,8 +175,21 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
           )}
         </div>
 
-        {/* Copy link button */}
-        <div className="absolute right-4 top-4 z-10">
+        {/* Top-right buttons */}
+        <div className="absolute right-4 top-4 z-10 flex gap-2">
+          {project.hasEditPassword && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20"
+              onClick={() => setEditModalOpen(true)}
+            >
+              <svg className="mr-1.5 h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+              </svg>
+              Edit
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -317,6 +356,56 @@ export default function SharedRoomPage({ params }: SharedRoomPageProps) {
           </p>
         </div>
       </aside>
+
+      {/* Edit Password Modal */}
+      {editModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="mx-4 w-full max-w-sm rounded-xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-semibold text-[#222222]">Edit this room</h3>
+            <p className="mt-1 text-sm text-[#717171]">
+              Enter the edit password to open this project in the editor.
+            </p>
+            <form onSubmit={handleEditSubmit} className="mt-4 space-y-3">
+              <Input
+                type="password"
+                placeholder="Enter password"
+                value={editPassword}
+                onChange={(e) => {
+                  setEditPassword(e.target.value);
+                  setEditError("");
+                }}
+                autoFocus
+                className="w-full"
+              />
+              {editError && (
+                <p className="text-sm text-red-500">{editError}</p>
+              )}
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => {
+                    setEditModalOpen(false);
+                    setEditPassword("");
+                    setEditError("");
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1"
+                  disabled={!editPassword.trim() || verifyEditPassword.isPending}
+                >
+                  {verifyEditPassword.isPending && <Spinner size="sm" className="mr-2" />}
+                  Open Editor
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

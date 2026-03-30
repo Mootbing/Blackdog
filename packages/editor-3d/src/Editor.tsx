@@ -456,7 +456,7 @@ function ReviewControls({ onUnlock }: { onUnlock?: () => void }) {
 
     direction.normalize().multiplyScalar(speed * delta);
     direction.applyQuaternion(camera.quaternion);
-    direction.y = yMove * speed * delta;
+    direction.y += yMove * speed * delta;
 
     camera.position.add(direction);
   });
@@ -1390,7 +1390,13 @@ export const Editor = React.memo(
           return;
         }
 
-        if (editorMode !== 'edit') return;
+        if (editorMode === 'review') {
+          if (e.key === 'Escape') {
+            setEditorMode('edit');
+            setPointerLocked(false);
+          }
+          return;
+        }
         if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
           handleRemoveObject(selectedId);
         }

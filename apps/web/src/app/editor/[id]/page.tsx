@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect, use } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import dynamic from "next/dynamic";
 import { Button, Spinner, Tooltip } from "@blackdog/ui";
@@ -58,6 +58,9 @@ interface EditorPageProps {
 export default function EditorPage({ params }: EditorPageProps) {
   const { id: projectId } = use(params);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editToken = searchParams.get("editToken");
+  const isEditTokenMode = !!editToken;
   const { status } = useSession();
 
   const editorRef = useRef<EditorHandle>(null);
@@ -88,28 +91,36 @@ export default function EditorPage({ params }: EditorPageProps) {
   // Track the product being dragged from the catalog
   const draggingProductRef = useRef<any>(null);
 
-  const { data: project, isLoading } = trpc.project.getById.useQuery(
+  // --- Owner-mode queries (authenticated) ---
+  const { data: ownedProject, isLoading: isLoadingOwned } = trpc.project.getById.useQuery(
     { id: projectId },
-    { enabled: status === "authenticated" },
+    { enabled: status === "authenticated" && !isEditTokenMode },
   );
 
-  const saveMutation = trpc.scene.save.useMutation({
-    onSuccess: () => {
-      setSaveStatus("saved");
-      if (saveStatusTimerRef.current) clearTimeout(saveStatusTimerRef.current);
-      saveStatusTimerRef.current = setTimeout(() => setSaveStatus("idle"), 2000);
-    },
-  });
+  // --- Edit-token-mode queries (public, no auth needed) ---
+  const { data: sharedProject, isLoading: isLoadingShared } = trpc.project.getByEditToken.useQuery(
+    { id: projectId, editToken: editToken ?? "" },
+    { enabled: isEditTokenMode },
+  );
 
-  const autosaveMutation = trpc.scene.autosave.useMutation({
-    onSuccess: () => {
-      setSaveStatus("saved");
-      if (saveStatusTimerRef.current) clearTimeout(saveStatusTimerRef.current);
-      saveStatusTimerRef.current = setTimeout(() => setSaveStatus("idle"), 2000);
-    },
-  });
+  const project = ownedProject ?? sharedProject;
+  const isLoading = isEditTokenMode ? isLoadingShared : isLoadingOwned;
 
+  const onSaveSuccess = useCallback(() => {
+    setSaveStatus("saved");
+    if (saveStatusTimerRef.current) clearTimeout(saveStatusTimerRef.current);
+    saveStatusTimerRef.current = setTimeout(() => setSaveStatus("idle"), 2000);
+  }, []);
+
+  // Owner-mode mutations
+  const saveMutation = trpc.scene.save.useMutation({ onSuccess: onSaveSuccess });
+  const autosaveMutation = trpc.scene.autosave.useMutation({ onSuccess: onSaveSuccess });
   const updateProjectMutation = trpc.project.update.useMutation();
+
+  // Edit-token-mode mutations
+  const saveByTokenMutation = trpc.scene.saveByEditToken.useMutation({ onSuccess: onSaveSuccess });
+  const autosaveByTokenMutation = trpc.scene.autosaveByEditToken.useMutation({ onSuccess: onSaveSuccess });
+  const updateProjectByTokenMutation = trpc.project.updateByEditToken.useMutation();
 
   // Debounced autosave: fires 3s after placedObjects change
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -129,12 +140,20 @@ export default function EditorPage({ params }: EditorPageProps) {
       if (!state) return;
 
       setSaveStatus("saving");
-      autosaveMutation.mutate({ projectId, state });
+      if (isEditTokenMode) {
+        autosaveByTokenMutation.mutate({ projectId, editToken: editToken!, state });
+      } else {
+        autosaveMutation.mutate({ projectId, state });
+      }
 
       // Also capture thumbnail
       const screenshot = editorRef.current?.getScreenshot();
       if (screenshot) {
-        updateProjectMutation.mutate({ id: projectId, thumbnail: screenshot });
+        if (isEditTokenMode) {
+          updateProjectByTokenMutation.mutate({ id: projectId, editToken: editToken!, thumbnail: screenshot });
+        } else {
+          updateProjectMutation.mutate({ id: projectId, thumbnail: screenshot });
+        }
       }
     }, 3000);
 
@@ -213,11 +232,14 @@ export default function EditorPage({ params }: EditorPageProps) {
   const utils = trpc.useUtils();
   const handleVersionRestore = useCallback((version: number) => {
     // Invalidate project query to get the new active scene, then re-mount editor
-    utils.project.getById.invalidate({ id: projectId }).then(() => {
+    const invalidate = isEditTokenMode
+      ? utils.project.getByEditToken.invalidate({ id: projectId, editToken: editToken! })
+      : utils.project.getById.invalidate({ id: projectId });
+    invalidate.then(() => {
       setEditorKey((k) => k + 1);
       setHistoryOpen(false);
     });
-  }, [projectId, utils]);
+  }, [projectId, utils, isEditTokenMode, editToken]);
 
   const handleSelectObject = useCallback((id: string | null) => {
     editorRef.current?.selectObject(id);
@@ -317,7 +339,7 @@ export default function EditorPage({ params }: EditorPageProps) {
     [],
   );
 
-  if (status === "loading" || isLoading) {
+  if (isEditTokenMode ? isLoading : (status === "loading" || isLoading)) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Spinner size="lg" />
@@ -325,7 +347,7 @@ export default function EditorPage({ params }: EditorPageProps) {
     );
   }
 
-  if (status === "unauthenticated") {
+  if (!isEditTokenMode && status === "unauthenticated") {
     return (
       <div className="flex h-screen items-center justify-center">
         <p className="text-[#717171]">Please sign in to access the editor.</p>
@@ -346,16 +368,20 @@ export default function EditorPage({ params }: EditorPageProps) {
     if (!state) return;
 
     setSaveStatus("saving");
-    saveMutation.mutate({
-      projectId,
-      label: "manual save",
-      state,
-    });
+    if (isEditTokenMode) {
+      saveByTokenMutation.mutate({ projectId, editToken: editToken!, label: "manual save", state });
+    } else {
+      saveMutation.mutate({ projectId, label: "manual save", state });
+    }
 
     // Capture thumbnail
     const screenshot = editorRef.current?.getScreenshot();
     if (screenshot) {
-      updateProjectMutation.mutate({ id: projectId, thumbnail: screenshot });
+      if (isEditTokenMode) {
+        updateProjectByTokenMutation.mutate({ id: projectId, editToken: editToken!, thumbnail: screenshot });
+      } else {
+        updateProjectMutation.mutate({ id: projectId, thumbnail: screenshot });
+      }
     }
   };
 
@@ -365,14 +391,21 @@ export default function EditorPage({ params }: EditorPageProps) {
       <div className="flex items-center justify-between border-b border-border bg-white px-4 py-2">
         <div className="flex items-center gap-2">
           <button
-            onClick={() => router.push("/projects")}
+            onClick={() => router.push(isEditTokenMode ? "/" : "/projects")}
             className="rounded-md p-1.5 text-[#717171] hover:bg-[#f7f7f7] hover:text-[#222222]"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
             </svg>
           </button>
-          <h2 className="text-sm font-semibold text-[#222222]">{project.name}</h2>
+          <h2 className="text-sm font-semibold text-[#222222]">
+            {project.name}
+            {isEditTokenMode && (
+              <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+                Shared Edit
+              </span>
+            )}
+          </h2>
 
           {/* Autosave indicator */}
           <div className="flex items-center gap-1.5 text-xs text-[#999]">
@@ -402,7 +435,7 @@ export default function EditorPage({ params }: EditorPageProps) {
               variant="ghost"
               size="sm"
               onClick={handleSave}
-              disabled={saveMutation.isPending}
+              disabled={saveMutation.isPending || saveByTokenMutation.isPending}
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
@@ -507,18 +540,20 @@ export default function EditorPage({ params }: EditorPageProps) {
             </Button>
           </Tooltip>
 
-          {/* Share */}
-          <Tooltip content="Share">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShareDialogOpen(true)}
-            >
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
-              </svg>
-            </Button>
-          </Tooltip>
+          {/* Share (owner only) */}
+          {!isEditTokenMode && (
+            <Tooltip content="Share">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShareDialogOpen(true)}
+              >
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" />
+                </svg>
+              </Button>
+            </Tooltip>
+          )}
 
           {/* Layers Toggle */}
           <Tooltip content="Toggle Layers">
@@ -581,11 +616,11 @@ export default function EditorPage({ params }: EditorPageProps) {
             timeOfDay={timeOfDay}
             onSave={(state) => {
               setSaveStatus("saving");
-              saveMutation.mutate({
-                projectId,
-                label: "manual save",
-                state,
-              });
+              if (isEditTokenMode) {
+                saveByTokenMutation.mutate({ projectId, editToken: editToken!, label: "manual save", state });
+              } else {
+                saveMutation.mutate({ projectId, label: "manual save", state });
+              }
             }}
           />
         </div>
