@@ -23,6 +23,7 @@ interface LayersPanelProps {
   onRemoveObject?: (id: string) => void;
   onFocusObject?: (id: string) => void;
   collisions?: CollisionInfo;
+  budget?: number;
 }
 
 function pointInPolygon(px: number, pz: number, polygon: { x: number; z: number }[]): boolean {
@@ -130,7 +131,7 @@ function CollisionSummary({
   );
 }
 
-export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemoveObject, onFocusObject, collisions }: LayersPanelProps) {
+export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemoveObject, onFocusObject, collisions, budget }: LayersPanelProps) {
   const [collapsedRooms, setCollapsedRooms] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -343,6 +344,41 @@ export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemov
           })
         )}
       </div>
+
+      {/* Total footer */}
+      {placedObjects.length > 0 && (
+        <div className="border-t border-border px-4 py-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#222]">Total</span>
+            <span className="text-sm font-bold text-[#222]">
+              ${placedObjects.reduce((sum, o) => sum + (o.price ?? 0), 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}
+            </span>
+          </div>
+          {budget != null && budget > 0 && (() => {
+            const total = placedObjects.reduce((sum, o) => sum + (o.price ?? 0), 0);
+            const pct = Math.min((total / budget) * 100, 100);
+            const over = total > budget;
+            return (
+              <>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#e5e7eb]">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${pct}%`,
+                      background: pct >= 90 ? "#ef4444" : pct >= 70 ? "#eab308" : "#22c55e",
+                    }}
+                  />
+                </div>
+                <div className="mt-1 text-[10px]" style={{ color: over ? "#dc2626" : "#16a34a" }}>
+                  {over
+                    ? `Over by $${(total - budget).toLocaleString("en-US", { maximumFractionDigits: 0 })}`
+                    : `$${(budget - total).toLocaleString("en-US", { maximumFractionDigits: 0 })} remaining`}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
     </div>
   );
 }

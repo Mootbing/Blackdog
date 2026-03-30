@@ -510,6 +510,55 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   const orbitRef = useRef<any>(null);
   const transformRef = useRef<any>(null);
 
+  // ── Preserve camera across mode switches ──────────────────────────
+  const { camera } = useThree();
+  // Save position + orbit target before controls unmount, then force-apply
+  // for several frames so OrbitControls damping doesn't override the restore.
+  const cameraRestoreRef = useRef<{
+    position: THREE.Vector3;
+    target: THREE.Vector3;
+    framesLeft: number;
+  } | null>(null);
+  const prevModeRef = useRef<EditorMode>(editorMode);
+
+  // Save synchronously during render (before React commits & unmounts old controls)
+  if (prevModeRef.current !== editorMode) {
+    // When coming from pointer-lock modes (review/live), orbitRef is null.
+    // Derive the orbit target from the camera's current look direction so
+    // orientation is preserved when returning to edit mode.
+    let target: THREE.Vector3;
+    if (orbitRef.current?.target) {
+      target = orbitRef.current.target.clone();
+    } else {
+      const dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      target = camera.position.clone().add(dir.multiplyScalar(5));
+    }
+    cameraRestoreRef.current = {
+      position: camera.position.clone(),
+      target,
+      framesLeft: 10, // keep applying for 10 frames to outlast OrbitControls init
+    };
+    prevModeRef.current = editorMode;
+  }
+
+  // Apply restore every frame until the counter expires
+  useFrame(() => {
+    const r = cameraRestoreRef.current;
+    if (!r || r.framesLeft <= 0) {
+      cameraRestoreRef.current = null;
+      return;
+    }
+    r.framesLeft--;
+
+    camera.position.copy(r.position);
+
+    if (orbitRef.current) {
+      orbitRef.current.target.copy(r.target);
+      orbitRef.current.update();
+    }
+  });
+
   const meshRefCallback = useCallback((id: string, node: THREE.Group | null) => {
     if (node) {
       meshRefs.current.set(id, node);
@@ -674,18 +723,6 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
             />
           )}
         </>
-      ) : editorMode === 'live' ? (
-        /* Live mode: orbit controls for viewing, no transform gizmo */
-        <OrbitControls
-          ref={orbitRef}
-          makeDefault
-          minPolarAngle={0.1}
-          maxPolarAngle={Math.PI / 2 - 0.05}
-          minDistance={1}
-          maxDistance={50}
-          enableDamping
-          dampingFactor={0.1}
-        />
       ) : (
         <ReviewControls onUnlock={onPointerUnlock} />
       )}
@@ -1177,6 +1214,7 @@ export const Editor = React.memo(
           vendorUrl: obj.url ?? null,
           modelUrl: obj.modelUrl ?? null,
           vendor: obj.vendor,
+          name: obj.name,
         })),
       [placedObjects],
     );
@@ -1473,7 +1511,7 @@ export const Editor = React.memo(
             timeOfDay={timeOfDay}
             collidingIds={collidingIds}
             editorMode={editorMode}
-            onPointerUnlock={() => setPointerLocked(false)}
+            onPointerUnlock={() => { setPointerLocked(false); setEditorMode('edit'); }}
             onTransformStart={pushCheckpoint}
             preloadedModels={editorMode === 'live' ? modelPreloader.models : undefined}
           />
@@ -1604,8 +1642,8 @@ export const Editor = React.memo(
           )}
         </div>
 
-        {/* Review mode overlay — crosshair + instructions */}
-        {editorMode === 'review' && (
+        {/* Review/Live mode overlay — crosshair + instructions */}
+        {(editorMode === 'review' || editorMode === 'live') && (
           <>
             {/* Crosshair */}
             <div style={{
@@ -1657,10 +1695,10 @@ export const Editor = React.memo(
                   lineHeight: 1.7,
                   maxWidth: 340,
                 }}>
-                  <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>Review Mode</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>{editorMode === 'live' ? 'Live Mode' : 'Review Mode'}</div>
                   <div>Click anywhere to look around</div>
                   <div style={{ fontSize: 12, color: '#aaa', marginTop: 8 }}>
-                    <b>WASD</b> move &nbsp; <b>Space</b> up &nbsp; <b>Shift</b> down &nbsp; <b>ESC</b> unlock
+                    <b>WASD</b> move &nbsp; <b>Space</b> up &nbsp; <b>Shift</b> down &nbsp; <b>ESC</b> exit
                   </div>
                 </div>
               </div>
@@ -1755,14 +1793,6 @@ export const Editor = React.memo(
         )}
 
         <style>{`@keyframes live-spin { to { transform: rotate(360deg) } }`}</style>
-
-        {editorMode === 'edit' && (
-          <BudgetBarOverlay
-            placedObjects={placedObjects}
-            budget={budget}
-            onFocus={setFocusObjectId}
-          />
-        )}
 
       </div>
     );

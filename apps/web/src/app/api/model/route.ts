@@ -13,20 +13,27 @@ export async function GET(req: NextRequest) {
     "https://www.ikea.com/",
     "https://hub.www.ikea.com/",
     "https://cdn.ikea.com/",
-    "https://secure.img1-fg.wfcdn.com/", // Wayfair
-    "https://assets.weimgs.com/",         // West Elm
+    "https://web-api.ikea.com/dimma/assets/", // IKEA 3D model CDN (dimma)
+    "https://secure.img1-fg.wfcdn.com/",      // Wayfair
+    "https://assets.weimgs.com/",              // West Elm
   ];
   if (!ALLOWED_PREFIXES.some((p) => url.startsWith(p))) {
     return NextResponse.json({ error: "URL not allowed" }, { status: 403 });
   }
 
   try {
-    const resp = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      },
-    });
+    // Build headers — IKEA CDN requires Referer/Origin to serve GLBs
+    const headers: Record<string, string> = {
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Accept": "*/*",
+      "Accept-Encoding": "identity",
+    };
+    if (url.includes("ikea.com")) {
+      headers["Referer"] = "https://www.ikea.com/";
+      headers["Origin"] = "https://www.ikea.com";
+    }
+    const resp = await fetch(url, { headers });
 
     if (!resp.ok) {
       return NextResponse.json(

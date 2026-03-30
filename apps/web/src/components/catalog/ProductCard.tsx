@@ -49,7 +49,7 @@ export function ProductCard({ product, onPlace, onDragStart }: ProductCardProps)
           : "View";
 
   const imgSrc = product.thumbnail
-    ? product.thumbnail.includes("amazon.com")
+    ? product.thumbnail.includes("amazon.com") || product.thumbnail.includes("ikea.com")
       ? `/api/img?url=${encodeURIComponent(product.thumbnail)}`
       : product.thumbnail
     : "";

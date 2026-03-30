@@ -7,6 +7,8 @@ export interface ModelEntry {
   vendorUrl?: string | null;
   modelUrl?: string | null;
   vendor?: string;
+  /** Product name — used to pick a category-appropriate fallback GLB */
+  name?: string;
 }
 
 export interface PreloadedModel {
@@ -42,56 +44,96 @@ function getLoader(): GLTFLoader {
   return _loader;
 }
 
+// Free CC0 / public-domain GLB models from KhronosGroup + Poly Haven
+// grouped by furniture category for fallback when vendor models aren't available.
+const FALLBACK_MODELS: Record<string, string> = {
+  chair: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb',
+  lamp: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb',
+  light: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb',
+  box: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  table: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  desk: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  shelf: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  storage: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  dresser: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  cabinet: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  sofa: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb',
+  couch: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb',
+  bed: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  mirror: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  rug: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Box/glTF-Binary/Box.glb',
+  plant: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Avocado/glTF-Binary/Avocado.glb',
+  decor: 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Avocado/glTF-Binary/Avocado.glb',
+};
+
+/**
+ * Pick a fallback GLB URL based on the product name.
+ */
+function pickFallbackModel(name?: string): string {
+  if (!name) return FALLBACK_MODELS.box!;
+  const lower = name.toLowerCase();
+  for (const [keyword, url] of Object.entries(FALLBACK_MODELS)) {
+    if (lower.includes(keyword)) return url;
+  }
+  return FALLBACK_MODELS.box!;
+}
+
 /**
  * Resolves a product's 3D model URL.
- * Priority: direct modelUrl > vendor-specific extraction > extraction API.
+ * Priority: direct modelUrl > vendor-specific extraction > extraction API > category fallback.
  */
 async function resolveModelUrl(entry: ModelEntry): Promise<string | null> {
-  // If we already have a direct GLB/GLTF URL, use it
-  if (entry.modelUrl) return entry.modelUrl;
-
-  // If there's no vendor URL, we can't resolve
-  if (!entry.vendorUrl) return null;
-
-  // For Amazon products, try the Amazon model API
-  const url = entry.vendorUrl;
-  if (url.includes('amazon.com') || url.includes('amazon.co')) {
-    const asinMatch = url.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/);
-    if (asinMatch?.[1]) {
-      try {
-        const resp = await fetch(`/api/model/amazon?asin=${asinMatch[1]}`);
-        if (resp.ok) {
-          // The API returns the GLB binary directly — we need a blob URL
-          const blob = await resp.blob();
-          return URL.createObjectURL(blob);
-        }
-      } catch { /* fall through */ }
+  // If we already have a direct GLB/GLTF URL, proxy it for CORS
+  if (entry.modelUrl) {
+    // If it's already a relative/proxy URL or a known-good public CDN, use directly
+    if (entry.modelUrl.startsWith('/') || entry.modelUrl.startsWith('blob:') ||
+        entry.modelUrl.includes('githubusercontent.com') || entry.modelUrl.includes('gstatic.com')) {
+      return entry.modelUrl;
     }
+    // Proxy vendor CDN URLs through our route
+    return `/api/model?url=${encodeURIComponent(entry.modelUrl)}`;
   }
 
-  // Try the generic extraction API for all other vendors
-  try {
-    const resp = await fetch(
-      `/api/model/extract?url=${encodeURIComponent(url)}`,
-    );
-    if (resp.ok) {
-      const data = await resp.json();
-      // Pick the first GLB model
-      const glbModel = data.models?.find(
-        (m: { format: string }) => m.format === 'glb',
-      );
-      if (glbModel?.url) {
-        // Proxy through our model route for CORS
-        return `/api/model?url=${encodeURIComponent(glbModel.url)}`;
-      }
-      // Fall back to first available model
-      if (data.models?.[0]?.url) {
-        return `/api/model?url=${encodeURIComponent(data.models[0].url)}`;
+  // If there's a vendor URL, try to extract the model from the product page
+  if (entry.vendorUrl) {
+    const url = entry.vendorUrl;
+
+    // For Amazon products, try the Amazon model API
+    if (url.includes('amazon.com') || url.includes('amazon.co')) {
+      const asinMatch = url.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/);
+      if (asinMatch?.[1]) {
+        try {
+          const resp = await fetch(`/api/model/amazon?asin=${asinMatch[1]}`);
+          if (resp.ok) {
+            const blob = await resp.blob();
+            return URL.createObjectURL(blob);
+          }
+        } catch { /* fall through */ }
       }
     }
-  } catch { /* no model available */ }
 
-  return null;
+    // Try the generic extraction API for all vendors
+    try {
+      const resp = await fetch(
+        `/api/model/extract?url=${encodeURIComponent(url)}`,
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const glbModel = data.models?.find(
+          (m: { format: string }) => m.format === 'glb',
+        );
+        if (glbModel?.url) {
+          return `/api/model?url=${encodeURIComponent(glbModel.url)}`;
+        }
+        if (data.models?.[0]?.url) {
+          return `/api/model?url=${encodeURIComponent(data.models[0].url)}`;
+        }
+      }
+    } catch { /* no model available */ }
+  }
+
+  // Fallback: use a free generic GLB model matched by product name/category
+  return pickFallbackModel(entry.name);
 }
 
 export function useModelPreloader(items: ModelEntry[]): ModelPreloadState {

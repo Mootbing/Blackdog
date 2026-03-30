@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const ALLOWED_HOSTS = ["m.media-amazon.com"];
+const ALLOWED_HOSTS = [
+  "m.media-amazon.com",
+  "www.ikea.com",
+  "cdn.ikea.com",
+  "hub.www.ikea.com",
+];
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get("url");

@@ -55,10 +55,19 @@ interface IkeaAPIResponse {
  */
 async function isPubliclyAccessible(url: string): Promise<boolean> {
   try {
+    const headers: Record<string, string> = {
+      "User-Agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+    };
+    // IKEA CDN needs Referer/Origin to serve assets
+    if (url.includes("ikea.com")) {
+      headers["Referer"] = "https://www.ikea.com/";
+      headers["Origin"] = "https://www.ikea.com";
+    }
     const resp = await fetch(url, {
       method: "HEAD",
-      headers: { "User-Agent": "BlackDog/1.0" },
-      signal: AbortSignal.timeout(4000),
+      headers,
+      signal: AbortSignal.timeout(5000),
     });
     if (!resp.ok) return false;
     const ct = resp.headers.get("content-type") ?? "";
@@ -70,11 +79,29 @@ async function isPubliclyAccessible(url: string): Promise<boolean> {
 }
 
 /**
+ * Check if an IKEA URL is a blocked auth-gated endpoint (not a public asset).
+ * `web-api.ikea.com/dimma/assets/` is the actual 3D model CDN and should be allowed.
+ */
+function isBlockedIkeaUrl(url: string): boolean {
+  if (!url.includes("web-api.ikea.com")) return false;
+  // Allow the dimma assets CDN (3D models)
+  if (url.includes("/dimma/assets/")) return false;
+  // Block all other web-api endpoints (auth-gated)
+  return true;
+}
+
+/**
  * Extract 3D model (GLB) URL from an IKEA product page.
  * IKEA embeds GLB model references in their product pages for the
- * "View in 3D" / AR feature. Every candidate URL is verified to be
- * publicly accessible before returning — many IKEA CDN URLs require
- * auth and would fail when loaded by the browser's Three.js loader.
+ * "View in 3D" / AR feature.
+ *
+ * Modern IKEA pages are Next.js apps — the 3D model data lives in the
+ * __NEXT_DATA__ JSON blob or in inline <script> JSON-LD / product config.
+ * We parse those structures first, then fall back to regex scanning.
+ *
+ * Every candidate URL is verified to be publicly accessible before
+ * returning — many IKEA CDN URLs require auth and would fail when
+ * loaded by the browser's Three.js loader.
  */
 async function extractIkeaModelUrl(
   pipUrl: string,
@@ -85,8 +112,10 @@ async function extractIkeaModelUrl(
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-        Accept: "text/html",
+        Accept: "text/html,application/xhtml+xml",
         "Accept-Encoding": "identity",
+        "Accept-Language": "en-US,en;q=0.9",
+        Referer: "https://www.ikea.com/",
       },
     });
     if (!resp.ok) return null;
@@ -95,40 +124,109 @@ async function extractIkeaModelUrl(
     // Collect all candidate GLB URLs, then verify the first one that's public
     const candidates: string[] = [];
 
-    // Strategy 1: <model-viewer> src attribute (most likely to be public)
+    // Strategy 1: Parse __NEXT_DATA__ JSON for 3D model references
+    const nextDataMatch = html.match(
+      /<script\s+id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i,
+    );
+    if (nextDataMatch?.[1]) {
+      try {
+        const nextData = JSON.parse(nextDataMatch[1]);
+        // Recursively find all GLB URLs in the JSON tree
+        const glbUrls = findGlbUrlsInObject(nextData);
+        for (const url of glbUrls) {
+          if (!isBlockedIkeaUrl(url) && !candidates.includes(url)) {
+            candidates.push(url);
+          }
+        }
+      } catch { /* malformed JSON, continue */ }
+    }
+
+    // Strategy 2: Parse inline JSON in <script> tags (product config, etc.)
+    const scriptJsonRegex = /<script[^>]*type=["']application\/(?:json|ld\+json)["'][^>]*>([\s\S]*?)<\/script>/gi;
+    let scriptMatch;
+    while ((scriptMatch = scriptJsonRegex.exec(html)) !== null) {
+      try {
+        const json = JSON.parse(scriptMatch[1]!);
+        const glbUrls = findGlbUrlsInObject(json);
+        for (const url of glbUrls) {
+          if (!isBlockedIkeaUrl(url) && !candidates.includes(url)) {
+            candidates.push(url);
+          }
+        }
+      } catch { /* skip */ }
+    }
+
+    // Strategy 3: <model-viewer> src attribute
     const viewerMatch = html.match(
       /<model-viewer[^>]+src=["'](https?:\/\/[^"'\s]+\.glb[^"']*)["']/i,
     );
     if (viewerMatch) candidates.push(viewerMatch[1]!);
 
-    // Strategy 2: All GLB URLs in page data
+    // Strategy 4: All GLB URLs in page data
     const glbRegex = /["'](https?:\/\/[^"'\s]*\.glb(?:\?[^"'\s]*)?)["']/gi;
     let match;
     while ((match = glbRegex.exec(html)) !== null) {
       const url = match[1]!;
-      // Skip IKEA's authenticated API endpoints
       if (url.includes("web-api.ikea.com")) continue;
       if (!candidates.includes(url)) candidates.push(url);
     }
 
-    // Strategy 3: USDZ → GLB derivation
-    const usdzMatch = html.match(
-      /["'](https?:\/\/[^"'\s]*\.usdz(?:\?[^"'\s]*)?)["']/i,
-    );
-    if (usdzMatch) {
-      const glbFromUsdz = usdzMatch[1]!.replace(/\.usdz/, ".glb");
+    // Strategy 5: USDZ → GLB derivation (IKEA often has both side by side)
+    const usdzRegex = /["'](https?:\/\/[^"'\s]*\.usdz(?:\?[^"'\s]*)?)["']/gi;
+    let usdzMatch;
+    while ((usdzMatch = usdzRegex.exec(html)) !== null) {
+      const glbFromUsdz = usdzMatch[1]!.replace(/\.usdz/i, ".glb");
       if (!glbFromUsdz.includes("web-api.ikea.com") && !candidates.includes(glbFromUsdz)) {
         candidates.push(glbFromUsdz);
       }
     }
 
-    // Strategy 4: Known CDN path patterns
-    candidates.push(
-      `https://www.ikea.com/global/assets/of2/${productId}/${productId}.glb`,
-      `https://www.ikea.com/us/en/images/products/${productId}/${productId}.glb`,
-    );
+    // Strategy 6: IKEA's item-specific 3D view page (sometimes has model-viewer)
+    // Extract the 8-digit article number from the product ID or URL
+    const articleNum = productId.replace(/\D/g, "").slice(-8);
+    if (articleNum.length === 8) {
+      // Try IKEA's 3D content API
+      try {
+        const contentResp = await fetch(
+          `https://www.ikea.com/us/en/3dview/full/${articleNum}/`,
+          {
+            headers: {
+              "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+              Referer: "https://www.ikea.com/",
+            },
+            signal: AbortSignal.timeout(5000),
+          },
+        );
+        if (contentResp.ok) {
+          const viewHtml = await contentResp.text();
+          const viewerSrc = viewHtml.match(
+            /(?:<model-viewer[^>]+src=["']|["'](?:src|model)["']\s*:\s*["'])(https?:\/\/[^"'\s]+\.glb[^"']*)["']/i,
+          );
+          if (viewerSrc?.[1] && !candidates.includes(viewerSrc[1])) {
+            candidates.push(viewerSrc[1]);
+          }
+          // Also scan for any GLB URLs in the 3D view page
+          const viewGlbUrls = viewHtml.match(/https?:\/\/[^\s"'<>]+\.glb(?:\?[^\s"'<>]*)?/gi);
+          if (viewGlbUrls) {
+            for (const url of viewGlbUrls) {
+              if (!isBlockedIkeaUrl(url) && !candidates.includes(url)) {
+                candidates.push(url);
+              }
+            }
+          }
+        }
+      } catch { /* 3D view not available */ }
+    }
 
-    // Verify each candidate is publicly accessible
+    // Strategy 7: Known CDN path patterns
+    if (articleNum.length >= 5) {
+      candidates.push(
+        `https://www.ikea.com/global/assets/of2/${articleNum}/${articleNum}.glb`,
+        `https://www.ikea.com/us/en/images/products/${productId}/${productId}.glb`,
+      );
+    }
+
+    // Verify each candidate is publicly accessible (via our proxy for CORS)
     for (const url of candidates) {
       if (await isPubliclyAccessible(url)) return url;
     }
@@ -137,6 +235,28 @@ async function extractIkeaModelUrl(
   } catch {
     return null;
   }
+}
+
+/**
+ * Recursively walk a JSON object/array to find all string values
+ * that look like GLB or GLTF URLs.
+ */
+function findGlbUrlsInObject(obj: unknown): string[] {
+  const results: string[] = [];
+  if (typeof obj === "string") {
+    if (/\.glb(\?|$)/i.test(obj) && obj.startsWith("http")) {
+      results.push(obj);
+    }
+  } else if (Array.isArray(obj)) {
+    for (const item of obj) {
+      results.push(...findGlbUrlsInObject(item));
+    }
+  } else if (obj && typeof obj === "object") {
+    for (const val of Object.values(obj as Record<string, unknown>)) {
+      results.push(...findGlbUrlsInObject(val));
+    }
+  }
+  return results;
 }
 
 /**

@@ -81,22 +81,81 @@ function extractModelUrls(html: string, baseUrl: string): string[] {
 }
 
 /**
+ * Check if an IKEA URL is a blocked auth-gated endpoint (not a public asset).
+ * `web-api.ikea.com/dimma/assets/` is the actual 3D model CDN and should be allowed.
+ */
+function isBlockedIkeaUrl(url: string): boolean {
+  if (!isBlockedIkeaUrl(url)) return false;
+  if (url.includes("/dimma/assets/")) return false;
+  return true;
+}
+
+/**
+ * Recursively walk a JSON object/array to find all string values
+ * that look like GLB URLs.
+ */
+function findGlbUrlsInObject(obj: unknown): string[] {
+  const results: string[] = [];
+  if (typeof obj === "string") {
+    if (/\.glb(\?|$)/i.test(obj) && obj.startsWith("http")) {
+      results.push(obj);
+    }
+  } else if (Array.isArray(obj)) {
+    for (const item of obj) {
+      results.push(...findGlbUrlsInObject(item));
+    }
+  } else if (obj && typeof obj === "object") {
+    for (const val of Object.values(obj as Record<string, unknown>)) {
+      results.push(...findGlbUrlsInObject(val));
+    }
+  }
+  return results;
+}
+
+/**
  * IKEA-specific: try to find the 3D model URL from IKEA's product page.
- * IKEA loads 3D models dynamically through their planner/AR features.
- * The models are often referenced in embedded JSON config or loaded from
- * their CDN at patterns like:
- * - https://www.ikea.com/us/en/images/products/{slug}__*.glb
- * - https://hub.www.ikea.com/3dmodels/...
- * - Embedded in script tags as JSON with model configuration
+ * Modern IKEA pages are Next.js apps — model data is in __NEXT_DATA__,
+ * inline JSON-LD scripts, or loaded from hub.www.ikea.com CDN.
  */
 function extractIkeaModels(html: string): string[] {
   const models: string[] = [];
 
-  // Look for IKEA's 3D configuration objects
+  // Strategy 1: Parse __NEXT_DATA__ JSON (most reliable on modern IKEA pages)
+  const nextDataMatch = html.match(
+    /<script\s+id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i,
+  );
+  if (nextDataMatch?.[1]) {
+    try {
+      const nextData = JSON.parse(nextDataMatch[1]);
+      const glbUrls = findGlbUrlsInObject(nextData);
+      for (const url of glbUrls) {
+        if (!isBlockedIkeaUrl(url) && !models.includes(url)) {
+          models.push(url);
+        }
+      }
+    } catch { /* malformed JSON */ }
+  }
+
+  // Strategy 2: Parse JSON-LD and other inline script JSON
+  const scriptJsonRegex = /<script[^>]*type=["']application\/(?:json|ld\+json)["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let scriptMatch;
+  while ((scriptMatch = scriptJsonRegex.exec(html)) !== null) {
+    try {
+      const json = JSON.parse(scriptMatch[1]!);
+      const glbUrls = findGlbUrlsInObject(json);
+      for (const url of glbUrls) {
+        if (!isBlockedIkeaUrl(url) && !models.includes(url)) {
+          models.push(url);
+        }
+      }
+    } catch { /* skip */ }
+  }
+
+  // Strategy 3: Look for IKEA's 3D configuration objects
   const configMatch = html.match(/"3[dD]":\s*\{[^}]*"url"\s*:\s*"([^"]+)"/);
   if (configMatch?.[1]) models.push(configMatch[1]);
 
-  // Look for model URLs in IKEA's product data JSON
+  // Strategy 4: Look for model URLs in IKEA's product data JSON
   const modelUrlMatch = html.match(/"modelUrl"\s*:\s*"([^"]+\.glb[^"]*)"/gi);
   if (modelUrlMatch) {
     modelUrlMatch.forEach((m) => {
@@ -105,16 +164,28 @@ function extractIkeaModels(html: string): string[] {
     });
   }
 
-  // Look for IKEA's AR model reference
+  // Strategy 5: Look for IKEA's AR model reference
   const arMatch = html.match(/ar[_-]?model[_-]?url["\s:=]+["']?(https?:\/\/[^\s"']+)/i);
   if (arMatch?.[1]) models.push(arMatch[1]);
 
-  // Look for IKEA product ID to construct potential 3D model URL
+  // Strategy 6: USDZ → GLB derivation
+  const usdzUrls = html.match(/https?:\/\/[^\s"'<>]+\.usdz(?:\?[^\s"'<>]*)?/gi);
+  if (usdzUrls) {
+    for (const usdz of usdzUrls) {
+      const glb = usdz.replace(/\.usdz/i, ".glb");
+      if (!isBlockedIkeaUrl(glb) && !models.includes(glb)) {
+        models.push(glb);
+      }
+    }
+  }
+
+  // Strategy 7: Extract product/article ID for CDN pattern URLs
   const productIdMatch = html.match(/data-product-id=["'](\d+)["']/);
-  if (productIdMatch?.[1]) {
-    // IKEA's 3D model CDN pattern (when available)
+  const articleMatch = html.match(/["']articleNumber["']\s*:\s*["'](\d{8})["']/);
+  const artNum = articleMatch?.[1] ?? productIdMatch?.[1];
+  if (artNum) {
     models.push(
-      `https://www.ikea.com/us/en/3dview/${productIdMatch[1]}/`,
+      `https://www.ikea.com/global/assets/of2/${artNum}/${artNum}.glb`,
     );
   }
 
@@ -136,13 +207,20 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const host = new URL(url).hostname;
+    const fetchHeaders: Record<string, string> = {
+      "User-Agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9",
+      "Accept-Encoding": "identity",
+    };
+    // IKEA requires Referer to serve full page content
+    if (host.includes("ikea")) {
+      fetchHeaders["Referer"] = "https://www.google.com/";
+    }
     const resp = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        Accept: "text/html,application/xhtml+xml",
-        "Accept-Language": "en-US,en;q=0.9",
-      },
+      headers: fetchHeaders,
       signal: AbortSignal.timeout(10_000),
     });
 
@@ -157,7 +235,6 @@ export async function GET(req: NextRequest) {
     let modelUrls = extractModelUrls(html, url);
 
     // IKEA-specific extraction
-    const host = new URL(url).hostname;
     if (host.includes("ikea")) {
       const ikeaModels = extractIkeaModels(html);
       modelUrls = [...new Set([...modelUrls, ...ikeaModels])];

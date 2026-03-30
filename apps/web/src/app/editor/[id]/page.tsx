@@ -593,6 +593,7 @@ export default function EditorPage({ params }: EditorPageProps) {
               sceneState={project.scenes?.[0]?.state as any}
               onSelectObject={handleSelectObject}
               onRemoveObject={(id) => editorRef.current?.removeObject(id)}
+              budget={project.budget ? Number(project.budget) : undefined}
             />
           </div>
         )}
