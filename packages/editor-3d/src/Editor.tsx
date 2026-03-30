@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState, useCallback, useMemo, useImperative
 import * as THREE from 'three';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
+import { useModelPreloader, type ModelEntry } from './hooks/useModelPreloader';
+import { LiveModel } from './objects/LiveModel';
 
 // Module-level ref to capture the Three.js scene from inside the Canvas
 let _threeScene: THREE.Scene | null = null;
@@ -119,12 +121,14 @@ function FallbackBox({ dimensions, color, thumbnail, onClick, selected }: {
 }
 
 
-function PlacedItem({ obj, selected, onSelect, meshRefCallback, isColliding }: {
+function PlacedItem({ obj, selected, onSelect, meshRefCallback, isColliding, liveModel }: {
   obj: PlacedObject;
   selected: boolean;
   onSelect: (id: string | null) => void;
   meshRefCallback?: (id: string, node: THREE.Group | null) => void;
   isColliding?: boolean;
+  /** If provided, render actual 3D model instead of fallback box */
+  liveModel?: import('three/examples/jsm/loaders/GLTFLoader.js').GLTF;
 }) {
   const handleClick = useCallback(
     (e: { stopPropagation: () => void }) => {
@@ -138,7 +142,17 @@ function PlacedItem({ obj, selected, onSelect, meshRefCallback, isColliding }: {
     meshRefCallback?.(obj.id, node);
   }, [obj.id, meshRefCallback]);
 
-  const fallback = (
+  const content = liveModel ? (
+    <LiveModel
+      gltf={liveModel}
+      targetWidth={obj.dimensions.width}
+      targetHeight={obj.dimensions.height}
+      targetDepth={obj.dimensions.depth}
+      isSelected={selected}
+      isColliding={isColliding}
+      onClick={handleClick}
+    />
+  ) : (
     <FallbackBox
       dimensions={obj.dimensions}
       color={obj.color}
@@ -150,9 +164,9 @@ function PlacedItem({ obj, selected, onSelect, meshRefCallback, isColliding }: {
 
   return (
     <group ref={setRef} position={[obj.position[0], obj.position[1], obj.position[2]]} rotation={obj.rotation ? [obj.rotation[0], obj.rotation[1], obj.rotation[2]] : undefined}>
-      {fallback}
+      {content}
       {/* Collision indicator — red wireframe AABB + warning badge */}
-      {isColliding && (
+      {isColliding && !liveModel && (
         <group>
           <mesh position={[0, obj.dimensions.height / 2, 0]}>
             <boxGeometry args={[obj.dimensions.width + 0.02, obj.dimensions.height + 0.02, obj.dimensions.depth + 0.02]} />
@@ -406,7 +420,7 @@ function useFloorplanData(sceneState?: SceneState) {
   }, [sceneState]);
 }
 
-export type EditorMode = 'edit' | 'review';
+export type EditorMode = 'edit' | 'review' | 'live';
 
 // ─── First-Person Fly Controls for Review Mode ─────────────────────────────────
 
@@ -464,7 +478,7 @@ function ReviewControls({ onUnlock }: { onUnlock?: () => void }) {
   return <PointerLockControls ref={controlsRef} />;
 }
 
-function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete, timeOfDay, collidingIds, editorMode, onPointerUnlock, onTransformStart }: {
+function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete, timeOfDay, collidingIds, editorMode, onPointerUnlock, onTransformStart, preloadedModels }: {
   placedObjects: PlacedObject[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -483,6 +497,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   editorMode: EditorMode;
   onPointerUnlock: () => void;
   onTransformStart?: () => void;
+  preloadedModels?: Map<string, import('./hooks/useModelPreloader').PreloadedModel>;
 }) {
   const handleBackgroundClick = useCallback(() => {
     onSelect(null);
@@ -659,6 +674,18 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
             />
           )}
         </>
+      ) : editorMode === 'live' ? (
+        /* Live mode: orbit controls for viewing, no transform gizmo */
+        <OrbitControls
+          ref={orbitRef}
+          makeDefault
+          minPolarAngle={0.1}
+          maxPolarAngle={Math.PI / 2 - 0.05}
+          minDistance={1}
+          maxDistance={50}
+          enableDamping
+          dampingFactor={0.1}
+        />
       ) : (
         <ReviewControls onUnlock={onPointerUnlock} />
       )}
@@ -691,6 +718,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
           onSelect={onSelect}
           meshRefCallback={meshRefCallback}
           isColliding={collidingIds.has(obj.id)}
+          liveModel={editorMode === 'live' ? preloadedModels?.get(obj.id)?.gltf : undefined}
         />
       ))}
       {editorMode === 'edit' && measureMode && (
@@ -1141,6 +1169,19 @@ export const Editor = React.memo(
     const [editorMode, setEditorMode] = useState<EditorMode>('edit');
     const [pointerLocked, setPointerLocked] = useState(false);
 
+    // ── Model preloader for Live mode ────────────────────────────────
+    const modelEntries = useMemo<ModelEntry[]>(
+      () =>
+        placedObjects.map((obj) => ({
+          objectId: obj.id,
+          vendorUrl: obj.url ?? null,
+          modelUrl: obj.modelUrl ?? null,
+          vendor: obj.vendor,
+        })),
+      [placedObjects],
+    );
+    const modelPreloader = useModelPreloader(modelEntries);
+
     // ── Undo / Redo (snapshot-based) ──────────────────────────────────
     const undoStackRef = useRef<PlacedObject[][]>([]);
     const redoStackRef = useRef<PlacedObject[][]>([]);
@@ -1390,7 +1431,7 @@ export const Editor = React.memo(
           return;
         }
 
-        if (editorMode === 'review') {
+        if (editorMode === 'review' || editorMode === 'live') {
           if (e.key === 'Escape') {
             setEditorMode('edit');
             setPointerLocked(false);
@@ -1434,6 +1475,7 @@ export const Editor = React.memo(
             editorMode={editorMode}
             onPointerUnlock={() => setPointerLocked(false)}
             onTransformStart={pushCheckpoint}
+            preloadedModels={editorMode === 'live' ? modelPreloader.models : undefined}
           />
           {editorMode === 'edit' && placingGhost && (
             <GhostPlacement
@@ -1476,6 +1518,13 @@ export const Editor = React.memo(
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
                 </svg>
               )},
+              { mode: 'live' as EditorMode, label: 'Live', icon: (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 002 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0022 16z" />
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                  <line x1="12" y1="22.08" x2="12" y2="12" />
+                </svg>
+              )},
             ]).map(({ mode, label, icon }) => (
               <button
                 key={mode}
@@ -1484,6 +1533,12 @@ export const Editor = React.memo(
                   if (mode === 'edit') {
                     setPointerLocked(false);
                     setSelectedId(null);
+                  }
+                  if (mode === 'live') {
+                    setPointerLocked(false);
+                    setSelectedId(null);
+                    // Trigger preloading when entering live mode
+                    modelPreloader.preloadAll();
                   }
                 }}
                 style={{
@@ -1495,7 +1550,9 @@ export const Editor = React.memo(
                   cursor: 'pointer',
                   fontSize: 13,
                   fontWeight: editorMode === mode ? 600 : 400,
-                  background: editorMode === mode ? '#222' : 'transparent',
+                  background: editorMode === mode
+                    ? mode === 'live' ? '#059669' : '#222'
+                    : 'transparent',
                   color: editorMode === mode ? '#fff' : '#555',
                   transition: 'all 0.15s',
                 }}
@@ -1610,6 +1667,94 @@ export const Editor = React.memo(
             )}
           </>
         )}
+
+        {/* Live mode — loading progress overlay */}
+        {editorMode === 'live' && !modelPreloader.allReady && (
+          <div style={{
+            position: 'absolute',
+            bottom: 16,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 35,
+            pointerEvents: 'none',
+          }}>
+            <div style={{
+              background: 'rgba(0,0,0,0.85)',
+              color: '#fff',
+              padding: '10px 20px',
+              borderRadius: 10,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              fontSize: 13,
+              backdropFilter: 'blur(8px)',
+            }}>
+              {/* Spinner */}
+              <div style={{
+                width: 18,
+                height: 18,
+                border: '2px solid rgba(255,255,255,0.2)',
+                borderTopColor: '#10b981',
+                borderRadius: '50%',
+                animation: 'live-spin 0.8s linear infinite',
+              }} />
+              Loading 3D models... {Math.round(modelPreloader.readyFraction * 100)}%
+              {/* Progress bar */}
+              <div style={{
+                width: 80,
+                height: 4,
+                background: 'rgba(255,255,255,0.15)',
+                borderRadius: 2,
+                overflow: 'hidden',
+              }}>
+                <div style={{
+                  height: '100%',
+                  width: `${modelPreloader.readyFraction * 100}%`,
+                  background: '#10b981',
+                  borderRadius: 2,
+                  transition: 'width 0.3s ease',
+                }} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Live mode — status badge when all loaded */}
+        {editorMode === 'live' && modelPreloader.allReady && (
+          <div style={{
+            position: 'absolute',
+            bottom: 16,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 35,
+            pointerEvents: 'none',
+          }}>
+            <div style={{
+              background: 'rgba(5,150,105,0.9)',
+              color: '#fff',
+              padding: '6px 16px',
+              borderRadius: 20,
+              fontSize: 12,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              backdropFilter: 'blur(8px)',
+            }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 002 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0022 16z" />
+              </svg>
+              Live Mode — {modelPreloader.models.size} model{modelPreloader.models.size !== 1 ? 's' : ''} loaded
+              {modelPreloader.unavailable.size > 0 && (
+                <span style={{ opacity: 0.7 }}>
+                  ({modelPreloader.unavailable.size} unavailable)
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <style>{`@keyframes live-spin { to { transform: rotate(360deg) } }`}</style>
 
         {editorMode === 'edit' && (
           <BudgetBarOverlay

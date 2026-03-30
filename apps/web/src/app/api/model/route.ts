@@ -7,8 +7,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Missing url parameter" }, { status: 400 });
   }
 
-  // Only proxy from Amazon's model CDN
-  if (!url.startsWith("https://m.media-amazon.com/")) {
+  // Only proxy from known model CDNs
+  const ALLOWED_PREFIXES = [
+    "https://m.media-amazon.com/",
+    "https://www.ikea.com/",
+    "https://hub.www.ikea.com/",
+    "https://cdn.ikea.com/",
+    "https://secure.img1-fg.wfcdn.com/", // Wayfair
+    "https://assets.weimgs.com/",         // West Elm
+  ];
+  if (!ALLOWED_PREFIXES.some((p) => url.startsWith(p))) {
     return NextResponse.json({ error: "URL not allowed" }, { status: 403 });
   }
 

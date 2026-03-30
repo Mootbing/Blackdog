@@ -11,6 +11,11 @@ export { detectCollisions, objectToAABB, getWallAlignedPositions, getCenterPosit
 export type { CollisionResult, CollisionPair, WallCollision, OutOfBoundsCollision, ObjectBox, AABB } from './collision/collisionSystem';
 export { useCollisionDetection } from './collision/useCollisionDetection';
 
+// Live mode (3D model preloading)
+export { useModelPreloader } from './hooks/useModelPreloader';
+export type { ModelEntry, PreloadedModel, ModelPreloadState } from './hooks/useModelPreloader';
+export { LiveModel } from './objects/LiveModel';
+
 // Utilities (pure functions, no React)
 export { canFitThroughDoorway } from './fitcheck/fitCheck';
 export { findPath } from './fitcheck/pathFinder';
