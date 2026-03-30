@@ -20,9 +20,10 @@ interface Product {
 interface ProductCardProps {
   product: Product;
   onPlace?: (product: Product) => void;
+  onDragStart?: (product: Product) => void;
 }
 
-export function ProductCard({ product, onPlace }: ProductCardProps) {
+export function ProductCard({ product, onPlace, onDragStart }: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem);
   const [added, setAdded] = useState(false);
 
@@ -55,11 +56,16 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
 
   return (
     <div
-      onClick={() => onPlace?.(product)}
-      className="group flex flex-col overflow-hidden rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 transition-all hover:shadow-md hover:border-primary/50 cursor-pointer"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', product.id);
+        onDragStart?.(product);
+      }}
+      className="group flex flex-col overflow-hidden rounded-lg border border-border bg-white transition-all hover:shadow-md hover:border-primary/50 cursor-grab active:cursor-grabbing"
     >
       {/* Thumbnail */}
-      <div className="relative aspect-square overflow-hidden bg-gray-50 dark:bg-gray-800/50">
+      <div className="relative aspect-square overflow-hidden bg-[#f7f7f7]">
         {imgSrc ? (
           <img
             src={imgSrc}
@@ -69,7 +75,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
             draggable={false}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-gray-300">
+          <div className="flex h-full items-center justify-center text-[#b0b0b0]">
             <svg className="h-10 w-10" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
             </svg>
@@ -82,34 +88,34 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
           </Badge>
         )}
 
-        {/* Click hint */}
+        {/* Drag hint */}
         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
           <span className="bg-black/70 text-white text-[10px] px-2 py-1 rounded-full font-medium">
-            Click to place
+            Drag to place
           </span>
         </div>
       </div>
 
       {/* Info */}
       <div className="flex flex-1 flex-col p-2">
-        <p className="line-clamp-2 text-xs font-medium text-gray-900 dark:text-gray-100" title={product.name}>
+        <p className="line-clamp-2 text-xs font-medium text-[#222222]" title={product.name}>
           {product.name}
         </p>
 
         <div className="mt-1 flex items-center gap-1">
           {product.price > 0 ? (
-            <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
+            <span className="text-sm font-bold text-[#222222]">
               ${product.price.toFixed(2)}
             </span>
           ) : (
-            <span className="text-xs text-gray-400">Price unavailable</span>
+            <span className="text-xs text-[#b0b0b0]">Price unavailable</span>
           )}
         </div>
 
         {product.rating ? (
           <div className="mt-0.5 flex items-center gap-1">
             <span className="text-yellow-500">{"★".repeat(Math.round(product.rating))}</span>
-            <span className="text-[10px] text-gray-400">{product.rating}</span>
+            <span className="text-[10px] text-[#b0b0b0]">{product.rating}</span>
           </div>
         ) : null}
 
@@ -119,7 +125,9 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
               href={product.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 inline-flex items-center justify-center rounded-md border border-border dark:border-gray-700 px-2 py-1 text-[10px] font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
+              draggable={false}
+              onMouseDown={(e) => e.stopPropagation()}
+              className="flex-1 inline-flex items-center justify-center rounded-md border border-border px-2 py-1 text-[10px] font-medium text-[#717171] hover:bg-[#f7f7f7]"
             >
               {vendorLabel}
             </a>
@@ -127,7 +135,7 @@ export function ProductCard({ product, onPlace }: ProductCardProps) {
           <button
             onClick={handleAddToCart}
             disabled={product.price <= 0}
-            className="inline-flex items-center justify-center rounded-md border border-border dark:border-gray-700 px-1.5 text-gray-500 dark:text-gray-400 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center rounded-md border border-border px-1.5 text-[#717171] transition-colors hover:bg-[#f7f7f7] hover:text-primary disabled:opacity-30 disabled:cursor-not-allowed"
             title={added ? "Added!" : "Add to cart"}
           >
             {added ? (

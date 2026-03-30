@@ -26,12 +26,12 @@ function buildFloorShape(boundary: Point2D[]): THREE.Shape {
   const shape = new THREE.Shape();
   if (boundary.length === 0) return shape;
   const first = boundary[0]!;
-  shape.moveTo(first.x, first.z);
+  shape.moveTo(first.x, -first.z);
   for (let i = 1; i < boundary.length; i++) {
     const pt = boundary[i]!;
-    shape.lineTo(pt.x, pt.z);
+    shape.lineTo(pt.x, -pt.z);
   }
-  shape.lineTo(first.x, first.z);
+  shape.lineTo(first.x, -first.z);
   return shape;
 }
 

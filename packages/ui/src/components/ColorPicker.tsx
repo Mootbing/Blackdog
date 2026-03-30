@@ -82,17 +82,17 @@ const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
     return (
       <div ref={ref} className={cn("flex flex-col gap-3", className)} {...props}>
         {label && (
-          <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</label>
+          <label className="text-sm font-medium text-[#222222]">{label}</label>
         )}
 
         {/* Color preview */}
         <div className="flex items-center gap-3">
           <div
-            className="h-10 w-10 shrink-0 rounded-lg border border-border shadow-sm"
+            className="h-10 w-10 shrink-0 rounded-lg border border-[#dddddd]"
             style={{ backgroundColor: currentValue }}
           />
           <div className="flex items-center gap-1">
-            <span className="text-sm text-gray-400">#</span>
+            <span className="text-sm text-[#717171]">#</span>
             <input
               type="text"
               value={hexInput.replace("#", "")}
@@ -106,7 +106,7 @@ const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
                   handleHexSubmit();
                 }
               }}
-              className="h-8 w-20 rounded border border-border bg-white dark:bg-gray-800 px-2 text-sm font-mono uppercase text-gray-900 dark:text-gray-100 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              className="h-8 w-20 rounded-lg border border-[#b0b0b0] bg-white px-2 text-sm font-mono uppercase text-[#222222] focus:border-[#222222] focus:outline-none focus:ring-2 focus:ring-[#222222]/20"
               maxLength={6}
               aria-label="Hex color code"
             />
@@ -124,10 +124,10 @@ const ColorPicker = React.forwardRef<HTMLDivElement, ColorPickerProps>(
                 key={swatch}
                 type="button"
                 className={cn(
-                  "h-7 w-7 rounded-md border transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-1",
+                  "h-7 w-7 rounded-md border transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-[#222222]/20 focus:ring-offset-1",
                   isSelected
-                    ? "border-primary-600 ring-2 ring-primary-500"
-                    : "border-gray-200 dark:border-gray-700",
+                    ? "border-[#222222] ring-2 ring-[#222222]"
+                    : "border-[#dddddd]",
                 )}
                 style={{ backgroundColor: swatch }}
                 onClick={() => selectColor(swatch)}

@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../utils";
 
 const inputVariants = cva(
-  "flex w-full rounded-md border border-border bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 transition-colors placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:opacity-50",
+  "flex w-full rounded-lg border border-[#b0b0b0] bg-white text-[#222222] transition-colors placeholder:text-[#717171] focus:border-[#222222] focus:outline-none focus:ring-2 focus:ring-[#222222]/20 disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {
       inputSize: {
@@ -35,7 +35,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="text-sm font-medium text-gray-700 dark:text-gray-300"
+            className="text-sm font-medium text-[#222222]"
           >
             {label}
           </label>
@@ -64,7 +64,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           </p>
         )}
         {helperText && !error && (
-          <p id={`${inputId}-helper`} className="text-xs text-gray-500">
+          <p id={`${inputId}-helper`} className="text-xs text-[#717171]">
             {helperText}
           </p>
         )}

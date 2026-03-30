@@ -122,7 +122,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
           role="dialog"
           aria-modal="true"
           className={cn(
-            "absolute top-0 flex h-full w-80 flex-col bg-white dark:bg-gray-900 shadow-xl",
+            "absolute top-0 flex h-full w-80 flex-col bg-white border-l border-[#dddddd] shadow-xl",
             side === "right" && "right-0 animate-slide-in-from-right",
             side === "left" && "left-0 animate-slide-in-from-left",
             className,
@@ -143,7 +143,7 @@ const SheetHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col gap-1.5 border-b border-border p-4", className)}
+    className={cn("flex flex-col gap-1.5 border-b border-[#dddddd] p-4", className)}
     {...props}
   />
 ));
@@ -155,7 +155,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h2
     ref={ref}
-    className={cn("text-lg font-semibold text-gray-900 dark:text-gray-100", className)}
+    className={cn("text-lg font-semibold text-[#222222]", className)}
     {...props}
   />
 ));

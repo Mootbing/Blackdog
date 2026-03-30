@@ -185,14 +185,14 @@ export function RenderCapture({ editorRef }: RenderCaptureProps) {
           onClick={handleClose}
         >
           <div
-            className="mx-4 w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-900"
+            className="mx-4 w-full max-w-lg rounded-xl border border-[#dddddd] bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <svg
-                  className="h-5 w-5 text-indigo-500"
+                  className="h-5 w-5 text-[#222222]"
                   fill="none"
                   viewBox="0 0 24 24"
                   strokeWidth={1.5}
@@ -209,13 +209,13 @@ export function RenderCapture({ editorRef }: RenderCaptureProps) {
                     d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z"
                   />
                 </svg>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                <h3 className="text-lg font-semibold text-[#222222]">
                   AI Render Prompt
                 </h3>
               </div>
               <button
                 onClick={handleClose}
-                className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300"
+                className="rounded-md p-1 text-[#b0b0b0] hover:bg-[#f7f7f7] hover:text-[#717171]"
               >
                 <svg
                   className="h-5 w-5"
@@ -235,22 +235,22 @@ export function RenderCapture({ editorRef }: RenderCaptureProps) {
 
             {error ? (
               /* Error state */
-              <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
-                <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+                <p className="text-sm text-red-700">{error}</p>
               </div>
             ) : result ? (
               /* Success state */
               <>
                 {/* Style badge */}
                 <div className="mb-3">
-                  <span className="inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">
+                  <span className="inline-block rounded-full bg-[#f7f7f7] px-3 py-1 text-xs font-medium text-[#222222]">
                     {result.style}
                   </span>
                 </div>
 
                 {/* Description */}
-                <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800">
-                  <p className="text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+                <div className="mb-4 rounded-lg border border-[#dddddd] bg-[#f7f7f7] p-4">
+                  <p className="text-sm leading-relaxed text-[#222222]">
                     {result.description}
                   </p>
                 </div>
@@ -299,7 +299,7 @@ export function RenderCapture({ editorRef }: RenderCaptureProps) {
                       </>
                     )}
                   </Button>
-                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                  <span className="text-xs text-[#717171]">
                     Paste into Midjourney, DALL-E, or Stable Diffusion
                   </span>
                 </div>

@@ -29,8 +29,8 @@ export function DeliveryOverview({
     : 0;
 
   return (
-    <div className="rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
-      <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Delivery Timeline</h3>
+    <div className="rounded-lg border border-border bg-white p-4">
+      <h3 className="text-sm font-semibold text-[#222222]">Delivery Timeline</h3>
 
       {!allEstimated && (
         <p className="mt-1 text-xs text-warning">
@@ -40,9 +40,9 @@ export function DeliveryOverview({
 
       {/* Timeline Bar */}
       <div className="relative mt-4">
-        <div className="h-2 w-full rounded-full bg-gray-100 dark:bg-gray-800">
+        <div className="h-2 w-full rounded-full bg-[#f7f7f7]">
           {/* Progress fill */}
-          <div className="h-2 rounded-full bg-gradient-to-r from-primary-400 to-primary" style={{ width: "100%" }} />
+          <div className="h-2 rounded-full bg-[#222222]" style={{ width: "100%" }} />
         </div>
 
         {/* Item dots */}
@@ -76,7 +76,7 @@ export function DeliveryOverview({
         </div>
 
         {/* Labels */}
-        <div className="mt-3 flex justify-between text-xs text-gray-500">
+        <div className="mt-3 flex justify-between text-xs text-[#717171]">
           <span>Today</span>
           {lastArrival && (
             <span>
@@ -90,11 +90,11 @@ export function DeliveryOverview({
       </div>
 
       {/* Summary */}
-      <div className="mt-4 rounded-md bg-gray-50 dark:bg-gray-800 p-3">
+      <div className="mt-4 rounded-md bg-[#f7f7f7] p-3">
         {lastDate ? (
-          <p className="text-xs text-gray-600 dark:text-gray-400">
+          <p className="text-xs text-[#717171]">
             All items estimated to arrive by{" "}
-            <span className="font-medium text-gray-900 dark:text-gray-100">
+            <span className="font-medium text-[#222222]">
               {lastDate.toLocaleDateString("en-US", {
                 weekday: "long",
                 month: "long",
@@ -104,7 +104,7 @@ export function DeliveryOverview({
             ({totalDays} days from now).
           </p>
         ) : (
-          <p className="text-xs text-gray-600 dark:text-gray-400">
+          <p className="text-xs text-[#717171]">
             Delivery estimates are being calculated.
           </p>
         )}

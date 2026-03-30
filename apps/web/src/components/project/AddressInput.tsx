@@ -106,21 +106,21 @@ export function AddressInput({ value, onChange, placeholder }: AddressInputProps
 
       {isFetching && (
         <div className="absolute right-3 top-1/2 -translate-y-1/2">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 dark:border-gray-600 border-t-gray-600" />
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#dddddd] border-t-[#717171]" />
         </div>
       )}
 
       {isOpen && suggestions.length > 0 && (
-        <ul className="absolute z-20 mt-1 w-full rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 py-1 shadow-lg">
+        <ul className="absolute z-20 mt-1 w-full rounded-lg border border-border bg-white py-1 shadow-lg">
           {suggestions.map((suggestion, index) => (
             <li key={`${suggestion.lat}-${suggestion.lon}-${index}`}>
               <button
                 type="button"
                 onClick={() => handleSelect(suggestion)}
-                className="block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
+                className="block w-full px-4 py-2 text-left text-sm text-[#222222] hover:bg-[#f7f7f7]"
               >
                 <svg
-                  className="mr-2 inline-block h-4 w-4 text-gray-400"
+                  className="mr-2 inline-block h-4 w-4 text-[#b0b0b0]"
                   fill="none"
                   viewBox="0 0 24 24"
                   strokeWidth={1.5}

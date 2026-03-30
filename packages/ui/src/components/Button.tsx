@@ -5,21 +5,21 @@ import { cn } from "../utils";
 import { Spinner } from "./Spinner";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#222222] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default:
-          "bg-primary-600 text-white shadow hover:bg-primary-700 active:bg-primary-800",
+          "bg-[#222222] text-white shadow-sm hover:bg-[#000000] active:bg-[#000000]",
         outline:
-          "border border-border bg-transparent text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800 active:bg-gray-100 dark:active:bg-gray-700",
+          "border border-[#222222] bg-transparent text-[#222222] shadow-sm hover:bg-[#f7f7f7] active:bg-[#ebebeb]",
         ghost:
-          "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 active:bg-gray-200 dark:active:bg-gray-700",
+          "text-[#222222] hover:bg-[#f7f7f7] active:bg-[#ebebeb]",
         destructive:
-          "bg-destructive text-white shadow-sm hover:bg-red-600 active:bg-red-700",
+          "bg-destructive text-white shadow-sm hover:bg-red-700 active:bg-red-800",
       },
       size: {
-        sm: "h-8 px-3 text-xs rounded",
+        sm: "h-8 px-3 text-xs rounded-lg",
         md: "h-10 px-4 text-sm",
         lg: "h-12 px-6 text-base",
       },

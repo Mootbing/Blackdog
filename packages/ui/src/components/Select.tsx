@@ -157,7 +157,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="text-sm font-medium text-gray-700 dark:text-gray-300"
+            className="text-sm font-medium text-[#222222]"
           >
             {label}
           </label>
@@ -174,8 +174,8 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
             aria-invalid={error ? true : undefined}
             disabled={disabled}
             className={cn(
-              "flex h-10 w-full items-center justify-between rounded-md border border-border bg-white dark:bg-gray-800 px-3 text-sm transition-colors dark:text-gray-100",
-              "focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20",
+              "flex h-10 w-full items-center justify-between rounded-lg border border-[#b0b0b0] bg-white px-3 text-sm text-[#222222] transition-colors",
+              "focus:border-[#222222] focus:outline-none focus:ring-2 focus:ring-[#222222]/20",
               "disabled:cursor-not-allowed disabled:opacity-50",
               error && "border-destructive focus:border-destructive focus:ring-destructive/20",
             )}
@@ -191,12 +191,12 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
             }}
             onKeyDown={handleKeyDown}
           >
-            <span className={cn(!selectedOption && "text-gray-400")}>
+            <span className={cn(!selectedOption && "text-[#717171]")}>
               {selectedOption ? selectedOption.label : placeholder}
             </span>
             <svg
               className={cn(
-                "h-4 w-4 shrink-0 text-gray-400 transition-transform",
+                "h-4 w-4 shrink-0 text-[#717171] transition-transform",
                 isOpen && "rotate-180",
               )}
               xmlns="http://www.w3.org/2000/svg"
@@ -216,7 +216,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
               ref={listRef}
               id={listboxId}
               role="listbox"
-              className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border border-border bg-white dark:bg-gray-800 py-1 shadow-lg animate-fade-in"
+              className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[#dddddd] bg-white py-1 shadow-lg animate-fade-in"
             >
               {options.map((option, idx) => {
                 const enabledIdx = enabledOptions.indexOf(option);
@@ -232,10 +232,10 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                     aria-disabled={option.disabled}
                     className={cn(
                       "flex cursor-pointer items-center px-3 py-2 text-sm",
-                      isHighlighted && "bg-primary-50 text-primary-700",
-                      isSelected && !isHighlighted && "bg-gray-50 dark:bg-gray-700",
+                      isHighlighted && "bg-[#f7f7f7] text-[#222222]",
+                      isSelected && !isHighlighted && "bg-[#f7f7f7]",
                       option.disabled && "cursor-not-allowed opacity-50",
-                      !option.disabled && !isHighlighted && "hover:bg-gray-50 dark:hover:bg-gray-700",
+                      !option.disabled && !isHighlighted && "hover:bg-[#f7f7f7]",
                     )}
                     onClick={() => {
                       if (!option.disabled) {
@@ -251,7 +251,7 @@ const Select = React.forwardRef<HTMLDivElement, SelectProps>(
                     <span className="flex-1">{option.label}</span>
                     {isSelected && (
                       <svg
-                        className="h-4 w-4 text-primary-600"
+                        className="h-4 w-4 text-[#222222]"
                         xmlns="http://www.w3.org/2000/svg"
                         viewBox="0 0 20 20"
                         fill="currentColor"

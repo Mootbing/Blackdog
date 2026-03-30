@@ -1,19 +1,44 @@
 "use client";
 
-import { useState, useRef, useCallback, use } from "react";
+import { useState, useRef, useCallback, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import dynamic from "next/dynamic";
 import { Button, Spinner, Tooltip } from "@blackdog/ui";
-import type { EditorHandle } from "@blackdog/editor-3d";
+import type { EditorHandle, PlacedObject } from "@blackdog/editor-3d";
 import { trpc } from "@/lib/trpc";
 import { SearchPanel } from "@/components/catalog/SearchPanel";
+import { LayersPanel } from "@/components/editor/LayersPanel";
 import { ShareDialog } from "@/components/share/ShareDialog";
 import { RenderCapture } from "@/components/editor/RenderCapture";
 
+// ─── AI Chat Types ──────────────────────────────────────────────────────────────
+
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  suggestions?: AISuggestion[];
+}
+
+interface AISuggestion {
+  name: string;
+  id: string;
+  reason: string;
+  dimensions?: { width: number; height: number; depth: number };
+  color?: string;
+  price?: number;
+}
+
+const SUGGESTED_PROMPTS = [
+  "Furnish this room",
+  "Find a sofa under $500",
+  "What's missing?",
+];
+
 const Editor = dynamic(
   () => import("@blackdog/editor-3d").then((m) => m.Editor),
-  { ssr: false, loading: () => <div className="flex h-full items-center justify-center bg-gray-900 text-gray-400"><Spinner size="lg" /></div> },
+  { ssr: false, loading: () => <div className="flex h-full items-center justify-center bg-gray-900 text-[#b0b0b0]"><Spinner size="lg" /></div> },
 );
 
 const PASTEL_COLORS = [
@@ -36,10 +61,23 @@ export default function EditorPage({ params }: EditorPageProps) {
 
   const editorRef = useRef<EditorHandle>(null);
 
-  const [catalogOpen, setCatalogOpen] = useState(true);
+  const [sidebarTab, setSidebarTab] = useState<"search" | "ai">("search");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(true);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [measureMode, setMeasureMode] = useState(false);
   const [timeOfDay, setTimeOfDay] = useState(12);
+  const [placedObjects, setPlacedObjects] = useState<PlacedObject[]>([]);
+
+  // AI Chat state
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const chatMessagesEndRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
+
+  // Track the product being dragged from the catalog
+  const draggingProductRef = useRef<any>(null);
 
   const { data: project, isLoading } = trpc.project.getById.useQuery(
     { id: projectId },
@@ -48,30 +86,166 @@ export default function EditorPage({ params }: EditorPageProps) {
 
   const saveMutation = trpc.scene.save.useMutation();
 
-  const handlePlaceProduct = useCallback((product: any) => {
+  const buildPlacedObject = useCallback((product: any) => {
     const dims = product.dimensions ?? { width: 1, height: 1, depth: 1 };
-
     let thumb = product.thumbnail ?? undefined;
     if (thumb && thumb.includes('amazon.com')) {
       thumb = `/api/img?url=${encodeURIComponent(thumb)}`;
     }
-
-    // Start interactive placement — ghost follows mouse, click to place
-    editorRef.current?.startPlacing({
+    return {
       id: `placed-${product.id}-${Date.now()}`,
       name: product.name,
-      position: [0, 0, 0],
+      position: [0, 0, 0] as [number, number, number],
       dimensions: dims,
       color: randomPastel(),
       modelUrl: product.modelUrl ?? null,
       thumbnail: thumb,
       price: product.price ?? 0,
-    });
+      url: product.url ?? undefined,
+      vendor: product.vendor ?? undefined,
+    };
   }, []);
+
+  const handlePlaceProduct = useCallback((product: any) => {
+    editorRef.current?.startPlacing(buildPlacedObject(product));
+  }, [buildPlacedObject]);
+
+  // Drag-to-place: remember which product is being dragged
+  const handleDragStartProduct = useCallback((product: any) => {
+    draggingProductRef.current = product;
+  }, []);
+
+  // When drag enters the canvas, start ghost placement
+  const handleCanvasDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    if (draggingProductRef.current) {
+      editorRef.current?.startPlacing(buildPlacedObject(draggingProductRef.current));
+      draggingProductRef.current = null;
+    }
+  }, [buildPlacedObject]);
+
+  const handleCanvasDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  }, []);
+
+  const handleCanvasDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    draggingProductRef.current = null;
+  }, []);
+
+  const handleCanvasDragLeave = useCallback((e: React.DragEvent) => {
+    // Only cancel if leaving the canvas entirely (not entering a child)
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      editorRef.current?.cancelPlacing();
+      draggingProductRef.current = null;
+    }
+  }, []);
+
+  const handleObjectsChange = useCallback((objects: PlacedObject[]) => {
+    setPlacedObjects(objects);
+  }, []);
+
+  const handleSelectObject = useCallback((id: string | null) => {
+    editorRef.current?.selectObject(id);
+  }, []);
+
+  // Auto-scroll chat messages
+  useEffect(() => {
+    chatMessagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages]);
+
+  // Focus chat input when switching to AI tab
+  useEffect(() => {
+    if (sidebarTab === "ai") setTimeout(() => chatInputRef.current?.focus(), 100);
+  }, [sidebarTab]);
+
+  const sendChatMessage = useCallback(
+    async (text: string) => {
+      if (!text.trim() || chatLoading) return;
+
+      const userMsg: ChatMessage = { id: `msg-${Date.now()}`, role: "user", content: text.trim() };
+      setChatMessages((prev) => [...prev, userMsg]);
+      setChatInput("");
+      setChatLoading(true);
+
+      try {
+        const dims = editorRef.current?.getRoomDimensions() ?? { width: 10, depth: 10 };
+        const objects = editorRef.current?.getPlacedObjects() ?? placedObjects;
+        const sceneState = project?.scenes?.[0]?.state as any;
+        const rooms = sceneState?.rooms as any[] | undefined;
+        const roomNamesList = rooms?.map((r: any) => r.name).filter(Boolean) ?? [];
+
+        const history = chatMessages.map((m) => ({ role: m.role, content: m.content }));
+        const res = await fetch("/api/ai/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text.trim(),
+            context: {
+              placedObjects: objects.map((o) => ({
+                id: o.id, name: o.name, position: o.position, dimensions: o.dimensions, color: o.color, price: o.price,
+              })),
+              roomWidth: dims.width,
+              roomDepth: dims.depth,
+              roomNames: roomNamesList,
+              totalSpent: objects.reduce((t, o) => t + (o.price ?? 0), 0),
+            },
+            history,
+          }),
+        });
+        if (!res.ok) throw new Error(`API error: ${res.status}`);
+        const data = await res.json();
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `msg-${Date.now()}-ai`,
+            role: "assistant",
+            content: data.reply || "Sorry, I could not generate a response.",
+            suggestions: data.suggestions,
+          },
+        ]);
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : "Unknown error";
+        setChatMessages((prev) => [
+          ...prev,
+          { id: `msg-${Date.now()}-err`, role: "assistant", content: `Sorry, something went wrong: ${errMsg}` },
+        ]);
+      } finally {
+        setChatLoading(false);
+      }
+    },
+    [chatMessages, chatLoading, placedObjects, project],
+  );
+
+  const handleChatSubmit = useCallback(
+    (e: React.FormEvent) => { e.preventDefault(); sendChatMessage(chatInput); },
+    [chatInput, sendChatMessage],
+  );
+
+  const handlePlaceSuggestion = useCallback(
+    (s: AISuggestion) => {
+      const dims = s.dimensions ?? { width: 1, height: 1, depth: 1 };
+      const roomDims = editorRef.current?.getRoomDimensions() ?? { width: 10, depth: 10 };
+      const maxX = (roomDims.width > 1 ? roomDims.width : 10) / 2 - dims.width / 2;
+      const maxZ = (roomDims.depth > 1 ? roomDims.depth : 10) / 2 - dims.depth / 2;
+      const x = (Math.random() - 0.5) * maxX * 1.5;
+      const z = (Math.random() - 0.5) * maxZ * 1.5;
+      editorRef.current?.placeProduct({
+        id: `ai-${s.id}-${Date.now()}`,
+        name: s.name,
+        position: [x, 0, z],
+        dimensions: dims,
+        color: s.color ?? "#808080",
+        price: s.price ?? 0,
+      });
+    },
+    [],
+  );
 
   if (status === "loading" || isLoading) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] items-center justify-center">
+      <div className="flex h-screen items-center justify-center">
         <Spinner size="lg" />
       </div>
     );
@@ -79,16 +253,16 @@ export default function EditorPage({ params }: EditorPageProps) {
 
   if (status === "unauthenticated") {
     return (
-      <div className="flex h-[calc(100vh-4rem)] items-center justify-center">
-        <p className="text-gray-600 dark:text-gray-400">Please sign in to access the editor.</p>
+      <div className="flex h-screen items-center justify-center">
+        <p className="text-[#717171]">Please sign in to access the editor.</p>
       </div>
     );
   }
 
   if (!project) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] items-center justify-center">
-        <p className="text-gray-600 dark:text-gray-400">Project not found.</p>
+      <div className="flex h-screen items-center justify-center">
+        <p className="text-[#717171]">Project not found.</p>
       </div>
     );
   }
@@ -109,19 +283,19 @@ export default function EditorPage({ params }: EditorPageProps) {
   };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col">
+    <div className="flex h-screen flex-col">
       {/* Toolbar */}
-      <div className="flex items-center justify-between border-b border-border dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-2">
+      <div className="flex items-center justify-between border-b border-border bg-white px-4 py-2">
         <div className="flex items-center gap-2">
           <button
             onClick={() => router.push("/projects")}
-            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 dark:bg-gray-800 hover:text-gray-700 dark:text-gray-300"
+            className="rounded-md p-1.5 text-[#717171] hover:bg-[#f7f7f7] hover:text-[#222222]"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
             </svg>
           </button>
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{project.name}</h2>
+          <h2 className="text-sm font-semibold text-[#222222]">{project.name}</h2>
         </div>
 
         <div className="flex items-center gap-1">
@@ -175,7 +349,7 @@ export default function EditorPage({ params }: EditorPageProps) {
           {/* Time of Day */}
           <div className="flex items-center gap-2 px-2">
             <Tooltip content="Time of Day">
-              <svg className="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+              <svg className="h-4 w-4 text-[#717171]" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
               </svg>
             </Tooltip>
@@ -188,7 +362,7 @@ export default function EditorPage({ params }: EditorPageProps) {
               onChange={(e) => setTimeOfDay(parseFloat(e.target.value))}
               className="h-1 w-24 cursor-pointer accent-primary"
             />
-            <span className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">
+            <span className="text-xs text-[#717171] tabular-nums">
               {Math.floor(timeOfDay)}:{timeOfDay % 1 === 0 ? "00" : "30"}
             </span>
           </div>
@@ -211,15 +385,28 @@ export default function EditorPage({ params }: EditorPageProps) {
             </Button>
           </Tooltip>
 
-          {/* Catalog Toggle */}
-          <Tooltip content="Toggle Catalog">
+          {/* Layers Toggle */}
+          <Tooltip content="Toggle Layers">
             <Button
-              variant={catalogOpen ? "default" : "ghost"}
+              variant={layersOpen ? "default" : "ghost"}
               size="sm"
-              onClick={() => setCatalogOpen(!catalogOpen)}
+              onClick={() => setLayersOpen(!layersOpen)}
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6.429 9.75 2.25 12l4.179 2.25m0-4.5 5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L12 12.75 6.429 9.75m11.142 0 4.179 2.25L12 17.25 2.25 12l4.179-2.25m11.142 0 4.179 2.25L12 22.5l-9.75-5.25 4.179-2.25" />
+              </svg>
+            </Button>
+          </Tooltip>
+
+          {/* Sidebar Toggle */}
+          <Tooltip content="Toggle Sidebar">
+            <Button
+              variant={sidebarOpen ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
               </svg>
             </Button>
           </Tooltip>
@@ -228,13 +415,32 @@ export default function EditorPage({ params }: EditorPageProps) {
 
       {/* Editor Content */}
       <div className="flex flex-1 overflow-hidden">
+        {/* Left Sidebar - Layers */}
+        {layersOpen && (
+          <div className="w-64 border-r border-border bg-white">
+            <LayersPanel
+              placedObjects={placedObjects}
+              sceneState={project.scenes?.[0]?.state as any}
+              onSelectObject={handleSelectObject}
+              onRemoveObject={(id) => editorRef.current?.removeObject(id)}
+            />
+          </div>
+        )}
+
         {/* 3D Editor Canvas */}
-        <div className="flex-1">
+        <div
+          className="flex-1"
+          onDragEnter={handleCanvasDragEnter}
+          onDragOver={handleCanvasDragOver}
+          onDrop={handleCanvasDrop}
+          onDragLeave={handleCanvasDragLeave}
+        >
           <Editor
             ref={editorRef}
             projectId={projectId}
             sceneState={project.scenes?.[0]?.state as any}
             budget={project.budget ? Number(project.budget) : undefined}
+            onObjectsChange={handleObjectsChange}
             onSave={(state) => {
               saveMutation.mutate({
                 projectId,
@@ -245,10 +451,149 @@ export default function EditorPage({ params }: EditorPageProps) {
           />
         </div>
 
-        {/* Right Sidebar - Catalog */}
-        {catalogOpen && (
-          <div className="w-80 border-l border-border dark:border-gray-700 bg-white dark:bg-gray-900">
-            <SearchPanel onPlaceProduct={handlePlaceProduct} />
+        {/* Right Sidebar - Search / AI Tabs */}
+        {sidebarOpen && (
+          <div className="flex w-80 flex-col border-l border-border bg-white">
+            {/* Tab Bar */}
+            <div className="flex border-b border-border">
+              <button
+                onClick={() => setSidebarTab("search")}
+                className={`flex-1 px-4 py-2.5 text-[13px] font-medium transition-colors ${
+                  sidebarTab === "search"
+                    ? "border-b-2 border-[#222222] text-[#222222]"
+                    : "text-[#717171] hover:text-[#222222]"
+                }`}
+              >
+                <span className="flex items-center justify-center gap-1.5">
+                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                  </svg>
+                  Search
+                </span>
+              </button>
+              <button
+                onClick={() => setSidebarTab("ai")}
+                className={`flex-1 px-4 py-2.5 text-[13px] font-medium transition-colors ${
+                  sidebarTab === "ai"
+                    ? "border-b-2 border-[#222222] text-[#222222]"
+                    : "text-[#717171] hover:text-[#222222]"
+                }`}
+              >
+                <span className="flex items-center justify-center gap-1.5">
+                  <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z" />
+                  </svg>
+                  AI
+                </span>
+              </button>
+            </div>
+
+            {/* Tab Content */}
+            {sidebarTab === "search" ? (
+              <SearchPanel onPlaceProduct={handlePlaceProduct} onDragStartProduct={handleDragStartProduct} />
+            ) : (
+              <div className="flex flex-1 flex-col overflow-hidden">
+                {/* Chat Messages */}
+                <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-4">
+                  {chatMessages.length === 0 && !chatLoading && (
+                    <div className="mt-10 text-center text-[13px] text-[#999]">
+                      <svg className="mx-auto mb-3" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#c0c0c0" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z" />
+                      </svg>
+                      <div>Ask me about room design, furniture, or layout advice.</div>
+                    </div>
+                  )}
+
+                  {chatMessages.map((msg) => (
+                    <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                      <div
+                        className="max-w-[85%] break-words text-[13px] leading-relaxed"
+                        style={{
+                          padding: "10px 14px",
+                          borderRadius: msg.role === "user" ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
+                          background: msg.role === "user" ? "#222222" : "#f3f4f6",
+                          color: msg.role === "user" ? "#fff" : "#1f2937",
+                        }}
+                      >
+                        {msg.content}
+                        {msg.suggestions && msg.suggestions.length > 0 && (
+                          <div className="mt-2.5 flex flex-col gap-2">
+                            {msg.suggestions.length > 1 && (
+                              <button
+                                onClick={() => msg.suggestions!.forEach((s) => handlePlaceSuggestion(s))}
+                                className="flex items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-[12px] font-bold text-white hover:bg-emerald-700"
+                              >
+                                Place All ({msg.suggestions.length} items &middot; ${msg.suggestions.reduce((t, s) => t + (s.price ?? 0), 0).toFixed(0)})
+                              </button>
+                            )}
+                            {msg.suggestions.map((s, i) => (
+                              <div key={`${s.id}-${i}`} className="rounded-lg border border-gray-200 bg-white p-2.5 text-[#1f2937]">
+                                <div className="mb-1 text-[12px] font-semibold">
+                                  {s.name}
+                                  {s.price != null && <span className="ml-1.5 font-normal text-[#6b7280]">${s.price}</span>}
+                                </div>
+                                <div className="mb-2 text-[11px] text-[#6b7280]">{s.reason}</div>
+                                <button
+                                  onClick={() => handlePlaceSuggestion(s)}
+                                  className="rounded-md bg-[#222222] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#333333]"
+                                >
+                                  Place in Room
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+
+                  {chatLoading && (
+                    <div className="flex justify-start">
+                      <div className="flex items-center gap-2 rounded-2xl bg-[#f3f4f6] px-3.5 py-2.5">
+                        <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#9ca3af]" />
+                        <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#9ca3af] [animation-delay:0.2s]" />
+                        <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#9ca3af] [animation-delay:0.4s]" />
+                      </div>
+                    </div>
+                  )}
+                  <div ref={chatMessagesEndRef} />
+                </div>
+
+                {/* Suggested Prompts */}
+                {chatMessages.length === 0 && !chatLoading && (
+                  <div className="flex flex-wrap gap-1.5 px-4 pb-3">
+                    {SUGGESTED_PROMPTS.map((prompt) => (
+                      <button
+                        key={prompt}
+                        onClick={() => sendChatMessage(prompt)}
+                        className="rounded-full border border-gray-200 bg-[#f3f4f6] px-3 py-1.5 text-[12px] font-medium text-[#222222] hover:bg-[#e5e7eb]"
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Chat Input */}
+                <form onSubmit={handleChatSubmit} className="flex gap-2 border-t border-border bg-[#fafafa] px-4 py-3">
+                  <input
+                    ref={chatInputRef}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Ask about your room..."
+                    disabled={chatLoading}
+                    className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-[13px] outline-none focus:border-[#222222] disabled:bg-[#f3f4f6]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={chatLoading || !chatInput.trim()}
+                    className="rounded-lg bg-[#222222] px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[#333333] disabled:cursor-not-allowed disabled:bg-[#d1d5db]"
+                  >
+                    Send
+                  </button>
+                </form>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -38,14 +38,14 @@ const ProgressBar = React.forwardRef<HTMLDivElement, ProgressBarProps>(
   ) => {
     const percent = Math.min(100, Math.max(0, (value / max) * 100));
     const barColor = color || getZoneColor(percent);
-    const textColor = color ? "text-gray-700 dark:text-gray-300" : getZoneTextColor(percent);
+    const textColor = color ? "text-[#717171]" : getZoneTextColor(percent);
 
     return (
       <div ref={ref} className={cn("flex flex-col gap-1.5", className)} {...props}>
         {(label || showPercentage) && (
           <div className="flex items-center justify-between">
             {label && (
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
+              <span className="text-sm font-medium text-[#222222]">{label}</span>
             )}
             {showPercentage && (
               <span className={cn("text-sm font-medium tabular-nums", textColor)}>
@@ -55,7 +55,7 @@ const ProgressBar = React.forwardRef<HTMLDivElement, ProgressBarProps>(
           </div>
         )}
         <div
-          className="h-2.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
+          className="h-2.5 w-full overflow-hidden rounded-full bg-[#ebebeb]"
           role="progressbar"
           aria-valuenow={value}
           aria-valuemin={0}

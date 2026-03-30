@@ -33,11 +33,11 @@ export function ItemInfoCard({ item, onClose, onAddToCart }: ItemInfoCardProps) 
   }).format(item.price);
 
   return (
-    <div className="absolute right-4 top-4 z-10 w-72 animate-slide-in-from-right rounded-xl border border-border dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl">
+    <div className="absolute right-4 top-4 z-10 w-72 animate-slide-in-from-right rounded-xl border border-border bg-white shadow-xl">
       {/* Close button */}
       <button
         onClick={onClose}
-        className="absolute right-2 top-2 z-10 rounded-full bg-white dark:bg-gray-900/80 p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 dark:bg-gray-800 hover:text-gray-700 dark:text-gray-300"
+        className="absolute right-2 top-2 z-10 rounded-full bg-white p-1 text-[#717171] hover:bg-[#f7f7f7] hover:text-[#222222]"
       >
         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -45,7 +45,7 @@ export function ItemInfoCard({ item, onClose, onAddToCart }: ItemInfoCardProps) 
       </button>
 
       {/* Thumbnail */}
-      <div className="relative aspect-square w-full overflow-hidden rounded-t-xl bg-gray-100 dark:bg-gray-800">
+      <div className="relative aspect-square w-full overflow-hidden rounded-t-xl bg-[#f7f7f7]">
         {item.thumbnail ? (
           <Image
             src={item.thumbnail}
@@ -54,7 +54,7 @@ export function ItemInfoCard({ item, onClose, onAddToCart }: ItemInfoCardProps) 
             className="object-cover"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-gray-300">
+          <div className="flex h-full items-center justify-center text-[#b0b0b0]">
             <svg className="h-12 w-12" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
             </svg>
@@ -64,11 +64,11 @@ export function ItemInfoCard({ item, onClose, onAddToCart }: ItemInfoCardProps) 
 
       {/* Info */}
       <div className="p-4">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{item.name}</h3>
+        <h3 className="text-sm font-semibold text-[#222222]">{item.name}</h3>
         <p className="mt-1 text-lg font-bold text-primary">{formattedPrice}</p>
 
         {dimensions && (
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-xs text-[#717171]">
             Dimensions: {dimensions}
           </p>
         )}

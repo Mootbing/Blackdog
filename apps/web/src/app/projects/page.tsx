@@ -25,8 +25,8 @@ export default function ProjectsPage() {
   if (status === "unauthenticated") {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Sign in to view your projects</h1>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">
+        <h1 className="text-2xl font-bold text-[#222222]">Sign in to view your projects</h1>
+        <p className="mt-2 text-[#717171]">
           Create an account or sign in to start designing your room.
         </p>
       </div>
@@ -39,8 +39,8 @@ export default function ProjectsPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Projects</h1>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Your room design projects</p>
+          <h1 className="text-2xl font-bold text-[#222222]">Projects</h1>
+          <p className="mt-1 text-sm text-[#717171]">Your room design projects</p>
         </div>
         <Link href="/projects/new">
           <Button>
@@ -58,11 +58,11 @@ export default function ProjectsPage() {
         </div>
       ) : projects.length === 0 ? (
         <div className="mt-16 text-center">
-          <svg className="mx-auto h-16 w-16 text-gray-300" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
+          <svg className="mx-auto h-16 w-16 text-[#b0b0b0]" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
           </svg>
-          <h3 className="mt-4 text-lg font-semibold text-gray-900 dark:text-gray-100">No projects yet</h3>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          <h3 className="mt-4 text-lg font-semibold text-[#222222]">No projects yet</h3>
+          <p className="mt-2 text-sm text-[#717171]">
             Create your first project to start designing your room in 3D.
           </p>
           <Link href="/projects/new" className="mt-6 inline-block">

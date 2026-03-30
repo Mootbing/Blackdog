@@ -55,7 +55,8 @@ export async function searchTarget(query: string): Promise<TargetProduct[]> {
       .filter((p: any) => {
         const title = p?.item?.product_description?.title;
         const price = p?.price?.current_retail;
-        return title && price;
+        const tcin = p?.item?.tcin;
+        return title && price && tcin;
       })
       .slice(0, 20)
       .map((p: any) => {

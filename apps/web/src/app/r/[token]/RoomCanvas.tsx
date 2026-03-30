@@ -61,7 +61,7 @@ function FurnitureBox({
     }
   });
 
-  const color = item.colorHex ?? "#6366f1";
+  const color = item.colorHex ?? "#333333";
 
   return (
     <mesh
@@ -83,7 +83,7 @@ function FurnitureBox({
     >
       <boxGeometry args={[width, height, depth]} />
       <meshStandardMaterial
-        color={showLabel ? "#818cf8" : color}
+        color={showLabel ? "#555555" : color}
         transparent
         opacity={showLabel ? 0.95 : 0.8}
         roughness={0.6}
@@ -103,7 +103,7 @@ function FurnitureBox({
         >
           <div className="whitespace-nowrap rounded-lg bg-gray-900/90 px-3 py-1.5 text-center shadow-xl backdrop-blur">
             <p className="text-xs font-semibold text-white">{item.name}</p>
-            <p className="text-[10px] text-indigo-300">
+            <p className="text-[10px] text-gray-300">
               {new Intl.NumberFormat("en-US", {
                 style: "currency",
                 currency: "USD",

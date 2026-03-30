@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OrbitControls, Grid, Edges, useGLTF, Html, TransformControls } from '@react-three/drei';
 import type { SceneState } from '@blackdog/types';
 import { useEditorStore } from './store/editorStore';
@@ -39,6 +39,8 @@ export interface PlacedObject {
   modelUrl?: string | null;
   thumbnail?: string;
   price: number;
+  url?: string;
+  vendor?: string;
 }
 
 export interface EditorHandle {
@@ -47,6 +49,8 @@ export interface EditorHandle {
   cancelPlacing: () => void;
   getPlacedObjects: () => PlacedObject[];
   getRoomDimensions: () => { width: number; depth: number };
+  selectObject: (id: string | null) => void;
+  removeObject: (id: string) => void;
 }
 
 export interface EditorProps {
@@ -54,6 +58,7 @@ export interface EditorProps {
   sceneState?: SceneState;
   onSave?: (state: SceneState) => void;
   budget?: number;
+  onObjectsChange?: (objects: PlacedObject[]) => void;
 }
 
 // Renders an actual GLB model from Amazon's CDN
@@ -367,7 +372,7 @@ function FloorplanRoom({ room }: { room: FloorplanRoomData }) {
       <Html position={[centroid.x, 0.05, centroid.z]} center>
         <div style={{
           background: 'rgba(0,0,0,0.6)', color: 'white', padding: '2px 8px',
-          borderRadius: '4px', fontSize: '11px', whiteSpace: 'nowrap', pointerEvents: 'none',
+          borderRadius: '4px', fontSize: '11px', whiteSpace: 'nowrap', pointerEvents: 'none', userSelect: 'none',
         }}>
           {room.name}
         </div>
@@ -439,7 +444,7 @@ function useFloorplanData(sceneState?: SceneState) {
   }, [sceneState]);
 }
 
-function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform }: {
+function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete }: {
   placedObjects: PlacedObject[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -451,6 +456,8 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   sceneState?: SceneState;
   transformMode: 'translate' | 'rotate';
   onUpdateTransform: (id: string, pos: [number, number, number], rot: [number, number, number], scale: [number, number, number]) => void;
+  focusObjectId: string | null;
+  onFocusComplete: () => void;
 }) {
   const handleBackgroundClick = useCallback(() => {
     onSelect(null);
@@ -470,6 +477,43 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
       meshRefs.current.delete(id);
     }
   }, []);
+
+  // Animate camera to focus on an object when focusObjectId is set
+  const focusTargetRef = useRef<THREE.Vector3 | null>(null);
+
+  useEffect(() => {
+    if (!focusObjectId) {
+      focusTargetRef.current = null;
+      return;
+    }
+    const obj = placedObjects.find((o) => o.id === focusObjectId);
+    if (obj) {
+      focusTargetRef.current = new THREE.Vector3(obj.position[0], obj.position[1], obj.position[2]);
+    }
+  }, [focusObjectId, placedObjects]);
+
+  useFrame(({ camera }) => {
+    if (!focusTargetRef.current || !orbitRef.current) return;
+    const target = focusTargetRef.current;
+    const controls = orbitRef.current;
+
+    // Lerp orbit target toward the object
+    controls.target.lerp(target, 0.08);
+
+    // Move camera toward a viewpoint offset from the object (above + to the side)
+    const offset = new THREE.Vector3(3, 4, 3);
+    const desiredCamPos = target.clone().add(offset);
+    camera.position.lerp(desiredCamPos, 0.08);
+
+    controls.update();
+
+    // When close enough, finish the animation
+    if (controls.target.distanceTo(target) < 0.05) {
+      controls.target.copy(target);
+      focusTargetRef.current = null;
+      onFocusComplete();
+    }
+  });
 
   const selectedMesh = selectedId ? meshRefs.current.get(selectedId) ?? null : null;
 
@@ -551,6 +595,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
           mode={transformMode}
           onMouseUp={handleTransformMouseUp}
           showY={transformMode !== 'translate'}
+          rotationSnap={Math.PI / 18}
         />
       )}
 
@@ -594,7 +639,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   );
 }
 
-// ─── Ghost Placement (follows mouse on floor, click to place) ─────────────────
+// ─── Ghost Placement (follows mouse/drag on floor, click/drop to place) ──────
 
 function GhostPlacement({ ghost, onPlace, onCancel }: {
   ghost: PlacedObject;
@@ -602,33 +647,47 @@ function GhostPlacement({ ghost, onPlace, onCancel }: {
   onCancel: () => void;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
-  const { camera, raycaster, pointer } = useThree();
+  const { camera, raycaster } = useThree();
   const floorPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), []);
   const intersectPoint = useMemo(() => new THREE.Vector3(), []);
 
-  // Follow mouse on every frame
+  const updateGhostPosition = useCallback((clientX: number, clientY: number, canvas: HTMLCanvasElement) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    if (raycaster.ray.intersectPlane(floorPlane, intersectPoint) && meshRef.current) {
+      meshRef.current.position.set(intersectPoint.x, ghost.dimensions.height / 2, intersectPoint.z);
+    }
+  }, [camera, raycaster, floorPlane, intersectPoint, ghost.dimensions.height]);
+
+  const placeAtPosition = useCallback((clientX: number, clientY: number, canvas: HTMLCanvasElement) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    const y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    if (raycaster.ray.intersectPlane(floorPlane, intersectPoint)) {
+      onPlace([intersectPoint.x, 0, intersectPoint.z]);
+    }
+  }, [camera, raycaster, floorPlane, intersectPoint, onPlace]);
+
+  // Follow mouse/drag on every frame, place on click/drop
   React.useEffect(() => {
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
 
-    const onMove = (e: MouseEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
-      if (raycaster.ray.intersectPlane(floorPlane, intersectPoint) && meshRef.current) {
-        meshRef.current.position.set(intersectPoint.x, ghost.dimensions.height / 2, intersectPoint.z);
-      }
-    };
+    const onMove = (e: MouseEvent) => updateGhostPosition(e.clientX, e.clientY, canvas);
+    const onClick = (e: MouseEvent) => placeAtPosition(e.clientX, e.clientY, canvas);
 
-    const onClick = (e: MouseEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
-      if (raycaster.ray.intersectPlane(floorPlane, intersectPoint)) {
-        onPlace([intersectPoint.x, 0, intersectPoint.z]);
-      }
+    // Drag events — ghost follows dragover, places on drop
+    const onDragOver = (e: DragEvent) => {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      updateGhostPosition(e.clientX, e.clientY, canvas);
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      placeAtPosition(e.clientX, e.clientY, canvas);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -637,13 +696,17 @@ function GhostPlacement({ ghost, onPlace, onCancel }: {
 
     canvas.addEventListener('mousemove', onMove);
     canvas.addEventListener('click', onClick);
+    canvas.addEventListener('dragover', onDragOver);
+    canvas.addEventListener('drop', onDrop);
     window.addEventListener('keydown', onKeyDown);
     return () => {
       canvas.removeEventListener('mousemove', onMove);
       canvas.removeEventListener('click', onClick);
+      canvas.removeEventListener('dragover', onDragOver);
+      canvas.removeEventListener('drop', onDrop);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [camera, raycaster, floorPlane, intersectPoint, ghost, onPlace, onCancel]);
+  }, [updateGhostPosition, placeAtPosition, onCancel]);
 
   const { width, height, depth } = ghost.dimensions;
 
@@ -662,7 +725,7 @@ function GhostPlacement({ ghost, onPlace, onCancel }: {
       ) : (
         <meshStandardMaterial color={ghost.color} transparent opacity={0.5} />
       )}
-      <Edges color="#4f46e5" lineWidth={2} />
+      <Edges color="#222222" lineWidth={2} />
     </mesh>
   );
 }
@@ -681,10 +744,10 @@ function budgetBarColor(percentage: number): string {
 
 // ─── Budget Bar Component ────────────────────────────────────────────────────
 
-function BudgetBarOverlay({ placedObjects, budget, onRemove }: {
+function BudgetBarOverlay({ placedObjects, budget, onFocus }: {
   placedObjects: PlacedObject[];
   budget?: number;
-  onRemove: (id: string) => void;
+  onFocus: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -713,13 +776,23 @@ function BudgetBarOverlay({ placedObjects, budget, onRemove }: {
             <div style={{ padding: 16, textAlign: 'center', color: '#999', fontSize: 13 }}>No items placed yet</div>
           ) : (
             <>
-              {sortedItems.map((item) => (
-                <div key={item.id} style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', borderBottom: '1px solid #f0f0f0', fontSize: 13, gap: 8 }}>
-                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#333' }}>{item.name}</span>
-                  <span style={{ fontWeight: 600, color: '#333', minWidth: 60, textAlign: 'right' }}>{formatCurrency(item.price ?? 0)}</span>
-                  <button onClick={() => onRemove(item.id)} style={{ background: 'none', border: '1px solid #e5e7eb', borderRadius: 4, cursor: 'pointer', fontSize: 11, color: '#dc2626', padding: '2px 8px', lineHeight: 1.4 }} title={`Remove ${item.name}`}>Remove</button>
-                </div>
-              ))}
+              {sortedItems.map((item) => {
+                const vendorName = item.vendor === 'ikea' ? 'IKEA' : item.vendor === 'walmart' ? 'Walmart' : item.vendor === 'target' ? 'Target' : item.url?.includes('amazon.') ? 'Amazon' : null;
+                return (
+                  <div key={item.id} style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', borderBottom: '1px solid #f0f0f0', fontSize: 13, gap: 8 }}>
+                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#333' }}>{item.name}</span>
+                    {vendorName && item.url && (
+                      <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ border: '1px solid #e5e7eb', borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 500, color: '#555', textDecoration: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        {vendorName}
+                      </a>
+                    )}
+                    <span style={{ fontWeight: 600, color: '#333', minWidth: 60, textAlign: 'right' }}>{formatCurrency(item.price ?? 0)}</span>
+                    <button onClick={() => onFocus(item.id)} style={{ background: 'none', border: '1px solid #e5e7eb', borderRadius: 4, cursor: 'pointer', padding: '3px 6px', lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }} title={`Focus on ${item.name}`}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#666" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
+                );
+              })}
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 16px', fontWeight: 700, fontSize: 13, color: '#333', borderTop: '2px solid #e5e7eb' }}>
                 <span>Total</span>
                 <span>{formatCurrency(total)}</span>
@@ -730,7 +803,8 @@ function BudgetBarOverlay({ placedObjects, budget, onRemove }: {
       )}
       <div style={{ background: 'rgba(255, 255, 255, 0.95)', borderTop: '1px solid #e5e7eb', backdropFilter: 'blur(8px)', cursor: 'pointer', userSelect: 'none' }} onClick={() => setExpanded((prev) => !prev)}>
         <div style={{ display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 12 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#333', flexShrink: 0 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#333', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/></svg>
             Total: {formatCurrency(total)}
             {budget != null && <span style={{ color: '#666', fontWeight: 400 }}>{' / '}{formatCurrency(budget)}</span>}
           </span>
@@ -874,7 +948,7 @@ function ChatPanel({
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid #e0e0e0', background: '#fafafa' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333333" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z" />
           </svg>
           <span style={{ fontWeight: 600, fontSize: 14, color: '#1a1a2e' }}>AI Design Assistant</span>
@@ -898,7 +972,7 @@ function ChatPanel({
             <div style={{
               maxWidth: '85%', padding: '10px 14px',
               borderRadius: msg.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
-              background: msg.role === 'user' ? '#4f46e5' : '#f3f4f6',
+              background: msg.role === 'user' ? '#222222' : '#f3f4f6',
               color: msg.role === 'user' ? '#fff' : '#1f2937',
               fontSize: 13, lineHeight: '1.5', wordBreak: 'break-word',
             }}>
@@ -922,7 +996,7 @@ function ChatPanel({
                       <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 8 }}>{s.reason}</div>
                       <button
                         onClick={() => handlePlaceSuggestion(s)}
-                        style={{ background: '#4f46e5', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 14px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+                        style={{ background: '#222222', color: '#fff', border: 'none', borderRadius: 6, padding: '5px 14px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
                       >
                         Place in Room
                       </button>
@@ -951,7 +1025,7 @@ function ChatPanel({
         <div style={{ padding: '0 16px 12px', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {SUGGESTED_PROMPTS.map((prompt) => (
             <button key={prompt} onClick={() => sendChatMessage(prompt)} style={{
-              background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 16, padding: '6px 14px', fontSize: 12, color: '#4f46e5', cursor: 'pointer', fontWeight: 500, whiteSpace: 'nowrap',
+              background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 16, padding: '6px 14px', fontSize: 12, color: '#222222', cursor: 'pointer', fontWeight: 500, whiteSpace: 'nowrap',
             }}>
               {prompt}
             </button>
@@ -972,7 +1046,7 @@ function ChatPanel({
         <button
           type="submit"
           disabled={chatLoading || !chatInput.trim()}
-          style={{ background: chatLoading || !chatInput.trim() ? '#c7d2fe' : '#4f46e5', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 14px', cursor: chatLoading || !chatInput.trim() ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600 }}
+          style={{ background: chatLoading || !chatInput.trim() ? '#d1d5db' : '#222222', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 14px', cursor: chatLoading || !chatInput.trim() ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600 }}
         >
           Send
         </button>
@@ -987,7 +1061,7 @@ function ChatPanel({
 
 export const Editor = React.memo(
   forwardRef<EditorHandle, EditorProps>(function Editor(
-    { projectId, sceneState, onSave, budget },
+    { projectId, sceneState, onSave, budget, onObjectsChange },
     ref,
   ) {
     const initializedRef = useRef(false);
@@ -996,8 +1070,8 @@ export const Editor = React.memo(
     const [measurements, setMeasurements] = useState<Measurement[]>([]);
     const [measureMode, setMeasureMode] = useState(false);
     const [pendingStart, setPendingStart] = useState<[number, number, number] | null>(null);
-    const [chatOpen, setChatOpen] = useState(false);
     const [transformMode, setTransformMode] = useState<'translate' | 'rotate'>('translate');
+    const [focusObjectId, setFocusObjectId] = useState<string | null>(null);
 
     // Compute actual room dimensions from sceneState
     const { computedWidth, computedDepth, roomNames } = useMemo(() => {
@@ -1050,13 +1124,10 @@ export const Editor = React.memo(
       setPlacingGhost(null);
     }, []);
 
-    useImperativeHandle(ref, () => ({
-      placeProduct,
-      startPlacing,
-      cancelPlacing,
-      getPlacedObjects: () => placedObjects,
-      getRoomDimensions: () => ({ width: computedWidth, depth: computedDepth }),
-    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth]);
+    // Notify parent when placed objects change
+    useEffect(() => {
+      onObjectsChange?.(placedObjects);
+    }, [placedObjects, onObjectsChange]);
 
     const handleMeasureClick = useCallback((point: [number, number, number]) => {
       if (!pendingStart) {
@@ -1098,6 +1169,16 @@ export const Editor = React.memo(
       setSelectedId((prev) => (prev === id ? null : prev));
     }, []);
 
+    useImperativeHandle(ref, () => ({
+      placeProduct,
+      startPlacing,
+      cancelPlacing,
+      getPlacedObjects: () => placedObjects,
+      getRoomDimensions: () => ({ width: computedWidth, depth: computedDepth }),
+      selectObject: (id: string | null) => setSelectedId(id),
+      removeObject: (id: string) => handleRemoveObject(id),
+    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth, handleRemoveObject]);
+
     const handleUpdateTransform = useCallback(
       (id: string, pos: [number, number, number], _rot: [number, number, number], _scale: [number, number, number]) => {
         setPlacedObjects((prev) =>
@@ -1129,7 +1210,7 @@ export const Editor = React.memo(
         <Canvas
           shadows
           camera={{ position: [5, 8, 5], fov: 50, near: 0.1, far: 500 }}
-          style={{ background: '#1a1a2e' }}
+          style={{ background: '#e8eaed' }}
           gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
         >
           <SceneContent
@@ -1144,6 +1225,8 @@ export const Editor = React.memo(
             sceneState={sceneState}
             transformMode={transformMode}
             onUpdateTransform={handleUpdateTransform}
+            focusObjectId={focusObjectId}
+            onFocusComplete={() => setFocusObjectId(null)}
           />
           {placingGhost && (
             <GhostPlacement
@@ -1192,9 +1275,9 @@ export const Editor = React.memo(
                 border: 'none',
                 borderRadius: 6,
                 cursor: 'pointer',
-                background: transformMode === mode ? '#fff' : 'rgba(255,255,255,0.25)',
-                color: transformMode === mode ? '#1a1a2e' : '#fff',
-                boxShadow: transformMode === mode ? '0 2px 8px rgba(0,0,0,0.25)' : 'none',
+                background: transformMode === mode ? '#fff' : 'rgba(0,0,0,0.06)',
+                color: transformMode === mode ? '#1a1a2e' : '#555',
+                boxShadow: transformMode === mode ? '0 2px 8px rgba(0,0,0,0.15)' : 'none',
                 transition: 'background 0.15s, color 0.15s',
               }}
             >
@@ -1206,58 +1289,9 @@ export const Editor = React.memo(
         <BudgetBarOverlay
           placedObjects={placedObjects}
           budget={budget}
-          onRemove={handleRemoveObject}
+          onFocus={setFocusObjectId}
         />
 
-        {/* AI Chat Toggle Button */}
-        {!chatOpen && (
-          <button
-            onClick={() => setChatOpen(true)}
-            style={{
-              position: 'absolute',
-              bottom: 60,
-              right: 16,
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              background: '#4f46e5',
-              color: '#fff',
-              border: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(79, 70, 229, 0.4)',
-              zIndex: 45,
-              transition: 'transform 0.2s, box-shadow 0.2s',
-            }}
-            aria-label="Open AI assistant"
-            title="AI Design Assistant"
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1.1)';
-              (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 6px 16px rgba(79, 70, 229, 0.5)';
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.transform = 'scale(1)';
-              (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 12px rgba(79, 70, 229, 0.4)';
-            }}
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z" />
-            </svg>
-          </button>
-        )}
-
-        {/* AI Chat Panel */}
-        <ChatPanel
-          open={chatOpen}
-          onClose={() => setChatOpen(false)}
-          placedObjects={placedObjects}
-          onPlaceProduct={placeProduct}
-          roomWidth={computedWidth}
-          roomDepth={computedDepth}
-          roomNames={roomNames}
-        />
       </div>
     );
   }),

@@ -74,7 +74,7 @@ export function ShareDialog({ projectId, open, onOpenChange }: ShareDialogProps)
         <div className="space-y-4 py-4">
           {!shareUrl ? (
             <div className="text-center">
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-[#717171]">
                 Generate a shareable link for this project. Anyone with the link
                 can view your room design in read-only mode.
               </p>
@@ -91,7 +91,7 @@ export function ShareDialog({ projectId, open, onOpenChange }: ShareDialogProps)
             <>
               {/* Share URL */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                <label className="block text-sm font-medium text-[#222222]">
                   Share URL
                 </label>
                 <div className="mt-1 flex gap-2">
@@ -104,41 +104,41 @@ export function ShareDialog({ projectId, open, onOpenChange }: ShareDialogProps)
 
               {/* Stats */}
               {stats && (
-                <div className="rounded-lg bg-gray-50 dark:bg-gray-800/50 p-4">
-                  <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                <div className="rounded-lg bg-[#f7f7f7] p-4">
+                  <h4 className="text-sm font-medium text-[#222222]">
                     Share Analytics
                   </h4>
                   <div className="mt-3 grid grid-cols-2 gap-4">
                     <div>
-                      <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                      <p className="text-2xl font-bold text-[#222222]">
                         {stats.totalViews}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Views</p>
+                      <p className="text-xs text-[#717171]">Views</p>
                     </div>
                     <div>
-                      <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                      <p className="text-2xl font-bold text-[#222222]">
                         {stats.uniqueVisitors}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Unique Visitors</p>
+                      <p className="text-xs text-[#717171]">Unique Visitors</p>
                     </div>
                     <div>
-                      <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                      <p className="text-2xl font-bold text-[#222222]">
                         {stats.totalItemClicks}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Item Clicks</p>
+                      <p className="text-xs text-[#717171]">Item Clicks</p>
                     </div>
                     <div>
-                      <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+                      <p className="text-2xl font-bold text-[#222222]">
                         {stats.totalAddToCarts}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Add to Carts</p>
+                      <p className="text-xs text-[#717171]">Add to Carts</p>
                     </div>
                   </div>
                 </div>
               )}
 
               {/* Revoke */}
-              <div className="border-t border-border dark:border-gray-700 pt-4">
+              <div className="border-t border-border pt-4">
                 <Button
                   variant="outline"
                   onClick={handleRevoke}

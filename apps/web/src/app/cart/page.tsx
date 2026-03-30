@@ -11,9 +11,9 @@ function CartItemRow({ item }: { item: CartItem }) {
   const lineTotal = item.price * item.quantity;
 
   return (
-    <div className="flex gap-4 rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
+    <div className="flex gap-4 rounded-lg border border-border bg-white p-4">
       {/* Thumbnail */}
-      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-gray-100 dark:bg-gray-800">
+      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-md bg-[#f7f7f7]">
         {item.thumbnail ? (
           <img
             src={`/api/img?url=${encodeURIComponent(item.thumbnail)}`}
@@ -21,7 +21,7 @@ function CartItemRow({ item }: { item: CartItem }) {
             className="h-full w-full object-contain p-1"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-gray-300">
+          <div className="flex h-full items-center justify-center text-[#b0b0b0]">
             <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
             </svg>
@@ -32,10 +32,10 @@ function CartItemRow({ item }: { item: CartItem }) {
       {/* Details */}
       <div className="flex min-w-0 flex-1 flex-col justify-between">
         <div>
-          <h3 className="line-clamp-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+          <h3 className="line-clamp-2 text-sm font-medium text-[#222222]">
             {item.name}
           </h3>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-0.5 text-xs text-[#717171]">
             ${item.price.toFixed(2)} each
           </p>
         </div>
@@ -45,7 +45,7 @@ function CartItemRow({ item }: { item: CartItem }) {
             href={item.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1 inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400 hover:underline"
+            className="mt-1 inline-flex items-center gap-1 text-xs text-amber-600 hover:underline"
           >
             <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor">
               <path d="M.045 18.02c.072-.116.187-.124.348-.022 2.344 1.476 4.895 2.216 7.652 2.216 5.463 0 9.882-3.976 10.74-9.348l1.015-.164c-.093.553-.224 1.092-.394 1.614a12.255 12.255 0 01-4.213 5.88A12.152 12.152 0 018.047 21.5a12.14 12.14 0 01-7.466-2.566c-.247-.194-.305-.393-.173-.597l.637-.317zM21.054 13.12c-.116.072-.188-.022-.348-.116-2.344-1.476-4.895-2.216-7.652-2.216-5.463 0-9.882 3.976-10.74 9.348l-1.015.164c.093-.553.224-1.092.394-1.614a12.255 12.255 0 014.213-5.88A12.152 12.152 0 0113.953 9.5a12.14 12.14 0 017.466 2.566c.247.194.305.393.173.597l-.538.457z" />
@@ -57,16 +57,16 @@ function CartItemRow({ item }: { item: CartItem }) {
 
       {/* Price + Quantity + Remove */}
       <div className="flex flex-col items-end justify-between">
-        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+        <p className="text-sm font-semibold text-[#222222]">
           ${lineTotal.toFixed(2)}
         </p>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center rounded-md border border-border dark:border-gray-700">
+          <div className="flex items-center rounded-md border border-border">
             <button
               onClick={() => updateQuantity(item.id, item.quantity - 1)}
               disabled={item.quantity <= 1}
-              className="px-2 py-1 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+              className="px-2 py-1 text-[#717171] hover:bg-[#f7f7f7] disabled:opacity-50"
             >
               -
             </button>
@@ -75,7 +75,7 @@ function CartItemRow({ item }: { item: CartItem }) {
             </span>
             <button
               onClick={() => updateQuantity(item.id, item.quantity + 1)}
-              className="px-2 py-1 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
+              className="px-2 py-1 text-[#717171] hover:bg-[#f7f7f7]"
             >
               +
             </button>
@@ -83,7 +83,7 @@ function CartItemRow({ item }: { item: CartItem }) {
 
           <button
             onClick={() => removeItem(item.id)}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-destructive"
+            className="rounded-md p-1 text-[#b0b0b0] hover:bg-[#f7f7f7] hover:text-destructive"
             title="Remove item"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
@@ -107,7 +107,7 @@ export default function CartPage() {
   if (!mounted) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-200 dark:border-gray-700 border-t-primary" />
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#dddddd] border-t-primary" />
       </div>
     );
   }
@@ -115,11 +115,11 @@ export default function CartPage() {
   if (items.length === 0) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-        <svg className="mx-auto h-16 w-16 text-gray-300" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
+        <svg className="mx-auto h-16 w-16 text-[#b0b0b0]" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
         </svg>
-        <h1 className="mt-4 text-xl font-bold text-gray-900 dark:text-gray-100">Your cart is empty</h1>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">Browse the catalog and add furniture to your cart.</p>
+        <h1 className="mt-4 text-xl font-bold text-[#222222]">Your cart is empty</h1>
+        <p className="mt-2 text-sm text-[#717171]">Browse the catalog and add furniture to your cart.</p>
         <Link href="/projects">
           <Button className="mt-6">Browse Projects</Button>
         </Link>
@@ -150,8 +150,8 @@ export default function CartPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Shopping List</h1>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+          <h1 className="text-2xl font-bold text-[#222222]">Shopping List</h1>
+          <p className="mt-1 text-sm text-[#717171]">
             {itemCount} item{itemCount !== 1 ? "s" : ""} &middot; All products from Amazon
           </p>
         </div>
@@ -161,7 +161,7 @@ export default function CartPage() {
               clearCart();
             }
           }}
-          className="text-sm text-gray-500 dark:text-gray-400 hover:text-destructive"
+          className="text-sm text-[#717171] hover:text-destructive"
         >
           Clear all
         </button>
@@ -177,28 +177,28 @@ export default function CartPage() {
 
         {/* Summary */}
         <div className="lg:col-span-1">
-          <div className="sticky top-24 rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 p-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <div className="sticky top-24 rounded-lg border border-border bg-white p-6">
+            <h2 className="text-lg font-semibold text-[#222222]">
               Summary
             </h2>
 
             <div className="mt-4 space-y-3">
               <div className="flex justify-between text-sm">
-                <span className="text-gray-600 dark:text-gray-400">Items</span>
-                <span className="font-medium text-gray-900 dark:text-gray-100">
+                <span className="text-[#717171]">Items</span>
+                <span className="font-medium text-[#222222]">
                   {itemCount}
                 </span>
               </div>
-              <div className="border-t border-border dark:border-gray-700 pt-3">
+              <div className="border-t border-border pt-3">
                 <div className="flex justify-between">
-                  <span className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                  <span className="text-base font-semibold text-[#222222]">
                     Estimated Total
                   </span>
-                  <span className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                  <span className="text-base font-semibold text-[#222222]">
                     ${subtotal.toFixed(2)}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-1 text-xs text-[#717171]">
                   Prices may vary on Amazon. Tax calculated at checkout.
                 </p>
               </div>
@@ -217,30 +217,30 @@ export default function CartPage() {
             </button>
 
             {!allHaveUrls && (
-              <p className="mt-2 text-center text-xs text-amber-600 dark:text-amber-400">
+              <p className="mt-2 text-center text-xs text-amber-600">
                 {items.length - amazonItems.length} item{items.length - amazonItems.length !== 1 ? "s" : ""} not available on Amazon
               </p>
             )}
 
             {/* Individual Buy Links */}
             <div className="mt-6 space-y-2">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+              <p className="text-xs font-medium text-[#717171] uppercase tracking-wider">
                 Or buy individually
               </p>
               {items.map((item) => (
                 <div key={item.id} className="flex items-center justify-between text-sm">
-                  <span className="truncate text-gray-700 dark:text-gray-300 mr-2">
+                  <span className="truncate text-[#222222] mr-2">
                     {item.name}
                   </span>
                   {item.url ? (
                     <button
                       onClick={() => handleBuySingle(item.url!)}
-                      className="shrink-0 text-xs font-medium text-amber-600 dark:text-amber-400 hover:underline"
+                      className="shrink-0 text-xs font-medium text-amber-600 hover:underline"
                     >
                       Buy ${item.price.toFixed(0)}
                     </button>
                   ) : (
-                    <span className="shrink-0 text-xs text-gray-400">N/A</span>
+                    <span className="shrink-0 text-xs text-[#b0b0b0]">N/A</span>
                   )}
                 </div>
               ))}

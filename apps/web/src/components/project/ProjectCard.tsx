@@ -54,7 +54,7 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
   return (
     <Card className="group relative transition-all hover:shadow-md">
       <Link href={`/editor/${project.id}`}>
-        <div className="relative aspect-video w-full overflow-hidden bg-gray-100 dark:bg-gray-800">
+        <div className="relative aspect-video w-full overflow-hidden bg-[#f7f7f7]">
           {project.thumbnail ? (
             <Image
               src={project.thumbnail}
@@ -63,7 +63,7 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
               className="object-cover transition-transform group-hover:scale-105"
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-gray-400">
+            <div className="flex h-full items-center justify-center text-[#b0b0b0]">
               <svg className="h-12 w-12" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
               </svg>
@@ -76,14 +76,14 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
         <div className="flex items-start justify-between">
           <div className="min-w-0 flex-1">
             <Link href={`/editor/${project.id}`}>
-              <h3 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100 hover:text-primary">
+              <h3 className="truncate text-sm font-semibold text-[#222222] hover:text-primary">
                 {project.name}
               </h3>
             </Link>
             <div className="mt-1 flex items-center gap-2">
               <Badge variant="secondary" className="text-xs">
               </Badge>
-              <span className="text-xs text-gray-500 dark:text-gray-400">{timeAgo}</span>
+              <span className="text-xs text-[#717171]">{timeAgo}</span>
             </div>
           </div>
 
@@ -94,7 +94,7 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
                 e.preventDefault();
                 setMenuOpen(!menuOpen);
               }}
-              className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 dark:bg-gray-800 hover:text-gray-600 dark:text-gray-400"
+              className="rounded-md p-1 text-[#b0b0b0] hover:bg-[#f7f7f7] hover:text-[#717171]"
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 12.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 18.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
@@ -102,10 +102,10 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 top-full z-10 mt-1 w-36 rounded-lg border border-border dark:border-gray-700 bg-white dark:bg-gray-900 py-1 shadow-lg">
+              <div className="absolute right-0 top-full z-10 mt-1 w-36 rounded-lg border border-border bg-white py-1 shadow-lg">
                 <Link
                   href={`/editor/${project.id}`}
-                  className="block px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
+                  className="block px-3 py-1.5 text-sm text-[#222222] hover:bg-[#f7f7f7]"
                   onClick={() => setMenuOpen(false)}
                 >
                   Edit
@@ -115,7 +115,7 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
                     duplicateMutation.mutate({ id: project.id });
                     setMenuOpen(false);
                   }}
-                  className="block w-full px-3 py-1.5 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
+                  className="block w-full px-3 py-1.5 text-left text-sm text-[#222222] hover:bg-[#f7f7f7]"
                 >
                   Duplicate
                 </button>
@@ -124,7 +124,7 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
                     setMenuOpen(false);
                     // Share would open dialog in parent
                   }}
-                  className="block w-full px-3 py-1.5 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
+                  className="block w-full px-3 py-1.5 text-left text-sm text-[#222222] hover:bg-[#f7f7f7]"
                 >
                   Share
                 </button>
@@ -135,7 +135,7 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
                     }
                     setMenuOpen(false);
                   }}
-                  className="block w-full px-3 py-1.5 text-left text-sm text-destructive hover:bg-gray-50 dark:hover:bg-gray-800 dark:bg-gray-800/50"
+                  className="block w-full px-3 py-1.5 text-left text-sm text-destructive hover:bg-[#f7f7f7]"
                 >
                   Delete
                 </button>
@@ -146,7 +146,7 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
 
         {project.budget != null && project.budget > 0 && (
           <div className="mt-3">
-            <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+            <div className="flex items-center justify-between text-xs text-[#717171]">
               <span>Budget</span>
               <span>
                 {new Intl.NumberFormat("en-US", {

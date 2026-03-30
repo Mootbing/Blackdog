@@ -71,7 +71,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="text-sm font-medium text-gray-700 dark:text-gray-300"
+            className="text-sm font-medium text-[#222222]"
           >
             {label}
           </label>
@@ -79,7 +79,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
         <div className="relative">
           {/* Magnifying glass icon */}
           <svg
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#717171]"
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 20 20"
             fill="currentColor"
@@ -100,8 +100,8 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             onChange={handleChange}
             placeholder={placeholder}
             className={cn(
-              "h-10 w-full rounded-md border border-border bg-white dark:bg-gray-800 pl-9 pr-9 text-sm text-gray-900 dark:text-gray-100 transition-colors placeholder:text-gray-400",
-              "focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20",
+              "h-10 w-full rounded-lg border border-[#b0b0b0] bg-white pl-9 pr-9 text-sm text-[#222222] transition-colors placeholder:text-[#717171]",
+              "focus:border-[#222222] focus:outline-none focus:ring-2 focus:ring-[#222222]/20",
               "disabled:cursor-not-allowed disabled:opacity-50",
               // Hide native search clear button
               "[&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
@@ -115,7 +115,7 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             <button
               type="button"
               onClick={handleClear}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#717171] hover:text-[#222222] focus:outline-none focus:ring-2 focus:ring-[#222222]/20"
               aria-label="Clear search"
             >
               <svg

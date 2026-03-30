@@ -64,7 +64,7 @@ const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
       ref={ref}
       role="tablist"
       className={cn(
-        "inline-flex items-center gap-1 rounded-lg bg-gray-100 dark:bg-gray-800 p-1",
+        "inline-flex items-center gap-1 rounded-lg bg-[#f7f7f7] p-1",
         className,
       )}
       {...props}
@@ -92,10 +92,10 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
         data-state={isActive ? "active" : "inactive"}
         className={cn(
           "inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-all",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#222222]/20 focus-visible:ring-offset-2",
           isActive
-            ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm"
-            : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100",
+            ? "bg-white text-[#222222] shadow-sm"
+            : "text-[#717171] hover:text-[#222222]",
           className,
         )}
         onClick={() => setActiveTab(value)}

@@ -165,8 +165,8 @@ export default function NewProjectPage() {
   if (status === "unauthenticated") {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Sign in required</h1>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">Please sign in to create a project.</p>
+        <h1 className="text-2xl font-bold text-[#222222]">Sign in required</h1>
+        <p className="mt-2 text-[#717171]">Please sign in to create a project.</p>
       </div>
     );
   }
@@ -238,8 +238,8 @@ export default function NewProjectPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">New Project</h1>
-        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+        <h1 className="text-2xl font-bold text-[#222222]">New Project</h1>
+        <p className="mt-1 text-sm text-[#717171]">
           Set up your room design project
         </p>
       </div>
@@ -249,7 +249,7 @@ export default function NewProjectPage() {
           <CardContent className="space-y-6 pt-6">
             {/* Project Name */}
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label htmlFor="name" className="block text-sm font-medium text-[#222222]">
                 Project Name
               </label>
               <Input
@@ -263,7 +263,7 @@ export default function NewProjectPage() {
 
             {/* Address */}
             <div>
-              <label htmlFor="address" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label htmlFor="address" className="block text-sm font-medium text-[#222222]">
                 Address
               </label>
               <div className="mt-1">
@@ -279,19 +279,19 @@ export default function NewProjectPage() {
                   placeholder="Enter the property address..."
                 />
               </div>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-[#717171]">
                 Used for sunlight simulation and delivery estimates.
               </p>
             </div>
 
             {/* Budget */}
             <div>
-              <label htmlFor="budget" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label htmlFor="budget" className="block text-sm font-medium text-[#222222]">
                 Budget{" "}
-                <span className="font-normal text-gray-400">(optional)</span>
+                <span className="font-normal text-[#b0b0b0]">(optional)</span>
               </label>
               <div className="relative mt-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#b0b0b0]">
                   $
                 </span>
                 <Input
@@ -309,18 +309,18 @@ export default function NewProjectPage() {
 
             {/* Floor Plan Upload */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label className="block text-sm font-medium text-[#222222]">
                 Upload Floor Plan{" "}
-                <span className="font-normal text-gray-400">(optional)</span>
+                <span className="font-normal text-[#b0b0b0]">(optional)</span>
               </label>
               <div className="mt-1">
                 <label
                   htmlFor="floorplan"
-                  className="flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 px-6 py-8 transition-colors hover:border-primary-300 hover:bg-primary-50/50"
+                  className="flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-[#dddddd] px-6 py-8 transition-colors hover:border-[#222222] hover:bg-[#f7f7f7]"
                 >
                   <div className="text-center">
                     <svg
-                      className="mx-auto h-10 w-10 text-gray-400"
+                      className="mx-auto h-10 w-10 text-[#b0b0b0]"
                       fill="none"
                       viewBox="0 0 24 24"
                       strokeWidth={1.5}
@@ -328,10 +328,10 @@ export default function NewProjectPage() {
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
                     </svg>
-                    <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                    <p className="mt-2 text-sm text-[#717171]">
                       {floorplan ? floorplan.name : "Click to upload SVG or PNG"}
                     </p>
-                    <p className="mt-1 text-xs text-gray-400">
+                    <p className="mt-1 text-xs text-[#b0b0b0]">
                       SVG, PNG up to 10MB
                     </p>
                   </div>
@@ -350,18 +350,18 @@ export default function NewProjectPage() {
             </div>
 
             {/* LiDAR Section */}
-            <div className="rounded-lg bg-gray-50 dark:bg-gray-800/50 p-4">
+            <div className="rounded-lg bg-[#f7f7f7] p-4">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#f7f7f7] text-[#222222]">
                   <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 0 0 6 3.75v16.5a2.25 2.25 0 0 0 2.25 2.25h7.5A2.25 2.25 0 0 0 18 20.25V3.75a2.25 2.25 0 0 0-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
                   </svg>
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  <h4 className="text-sm font-semibold text-[#222222]">
                     Scan with LiDAR
                   </h4>
-                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                  <p className="mt-1 text-xs text-[#717171]">
                     Use your iPhone or iPad Pro&apos;s LiDAR sensor for an accurate
                     3D scan of your room. Open the BlackDog app on your device
                     after creating the project.
@@ -373,7 +373,7 @@ export default function NewProjectPage() {
 
           {/* AI Parsing Status */}
           {isParsingFloorplan && (
-            <CardContent className="border-t border-border dark:border-gray-700">
+            <CardContent className="border-t border-border">
               <div className="flex items-center gap-3 rounded-lg bg-blue-50 p-4">
                 <Spinner size="sm" />
                 <div>
@@ -390,14 +390,14 @@ export default function NewProjectPage() {
 
           {/* Floorplan Error */}
           {floorplanError && !isParsingFloorplan && (
-            <CardContent className="border-t border-border dark:border-gray-700">
+            <CardContent className="border-t border-border">
               <div className="rounded-lg bg-amber-50 p-4">
                 <p className="text-sm text-amber-800">{floorplanError}</p>
               </div>
             </CardContent>
           )}
 
-          <CardFooter className="flex justify-end gap-3 border-t border-border dark:border-gray-700 pt-6">
+          <CardFooter className="flex justify-end gap-3 border-t border-border pt-6">
             <Button
               type="button"
               variant="outline"

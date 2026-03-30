@@ -13,6 +13,10 @@ export const metadata: Metadata = {
   title: "BlackDog — Design Your Space in 3D",
   description:
     "Upload a floorplan, place real furniture from Amazon, preview in AR, and buy everything in one click. Design your perfect space with BlackDog.",
+  icons: {
+    icon: "/favicon.svg",
+    apple: "/dog-icon.svg",
+  },
   openGraph: {
     title: "BlackDog — Design Your Space in 3D",
     description:
@@ -28,7 +32,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-screen bg-white font-sans text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+      <body className="min-h-screen bg-white font-sans text-[#222222]">
         <Providers>
           <Navbar />
           <main>{children}</main>
