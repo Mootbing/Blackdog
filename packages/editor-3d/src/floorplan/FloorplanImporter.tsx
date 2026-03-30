@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { nanoid } from 'nanoid';
-import type { SceneState, WallSegment, Room, Point2D } from '@blackdog/types';
+import type { SceneState, WallSegment, Room, Point2D, RoomType } from '@blackdog/types';
 import { Button } from '@blackdog/ui';
 import { detectRooms } from './roomDetector';
 
@@ -14,98 +14,126 @@ interface ParsedFloorplan {
   rooms: Room[];
 }
 
-/**
- * Parse an SVG string and extract wall segments from path/line/rect elements.
- * Paths are interpreted as wall lines; each path element becomes one or more wall segments.
- */
+/* ------------------------------------------------------------------ */
+/*  SVG parsing (existing, for .svg files)                             */
+/* ------------------------------------------------------------------ */
+
 function parseSvgFloorplan(svgText: string): WallSegment[] {
   const parser = new DOMParser();
   const doc = parser.parseFromString(svgText, 'image/svg+xml');
   const walls: WallSegment[] = [];
 
-  // Extract lines
   const lines = doc.querySelectorAll('line');
   lines.forEach((line) => {
     const x1 = parseFloat(line.getAttribute('x1') ?? '0') / 100;
     const y1 = parseFloat(line.getAttribute('y1') ?? '0') / 100;
     const x2 = parseFloat(line.getAttribute('x2') ?? '0') / 100;
     const y2 = parseFloat(line.getAttribute('y2') ?? '0') / 100;
-
-    walls.push({
-      id: nanoid(),
-      start: { x: x1, z: y1 },
-      end: { x: x2, z: y2 },
-      height: 2.7,
-      thickness: 0.15,
-    });
+    walls.push({ id: nanoid(), start: { x: x1, z: y1 }, end: { x: x2, z: y2 }, height: 2.7, thickness: 0.15 });
   });
 
-  // Extract rects (as 4 wall segments)
   const rects = doc.querySelectorAll('rect');
   rects.forEach((rect) => {
     const x = parseFloat(rect.getAttribute('x') ?? '0') / 100;
     const y = parseFloat(rect.getAttribute('y') ?? '0') / 100;
     const w = parseFloat(rect.getAttribute('width') ?? '0') / 100;
     const h = parseFloat(rect.getAttribute('height') ?? '0') / 100;
-
     const corners: Point2D[] = [
       { x, z: y },
       { x: x + w, z: y },
       { x: x + w, z: y + h },
       { x, z: y + h },
     ];
-
     for (let i = 0; i < 4; i++) {
-      walls.push({
-        id: nanoid(),
-        start: corners[i]!,
-        end: corners[(i + 1) % 4]!,
-        height: 2.7,
-        thickness: 0.15,
-      });
+      walls.push({ id: nanoid(), start: corners[i]!, end: corners[(i + 1) % 4]!, height: 2.7, thickness: 0.15 });
     }
   });
 
-  // Extract polylines and polygons
   const polyElements = doc.querySelectorAll('polyline, polygon');
   polyElements.forEach((el) => {
     const pointsStr = el.getAttribute('points') ?? '';
-    const points: Point2D[] = pointsStr
-      .trim()
-      .split(/\s+/)
-      .map((pair) => {
-        const [px, pz] = pair.split(',').map(Number);
-        return { x: (px ?? 0) / 100, z: (pz ?? 0) / 100 };
-      });
-
+    const points: Point2D[] = pointsStr.trim().split(/\s+/).map((pair) => {
+      const [px, pz] = pair.split(',').map(Number);
+      return { x: (px ?? 0) / 100, z: (pz ?? 0) / 100 };
+    });
     for (let i = 0; i < points.length - 1; i++) {
-      walls.push({
-        id: nanoid(),
-        start: points[i]!,
-        end: points[i + 1]!,
-        height: 2.7,
-        thickness: 0.15,
-      });
+      walls.push({ id: nanoid(), start: points[i]!, end: points[i + 1]!, height: 2.7, thickness: 0.15 });
     }
-
-    // Close polygon
     if (el.tagName === 'polygon' && points.length > 2) {
-      walls.push({
-        id: nanoid(),
-        start: points[points.length - 1]!,
-        end: points[0]!,
-        height: 2.7,
-        thickness: 0.15,
-      });
+      walls.push({ id: nanoid(), start: points[points.length - 1]!, end: points[0]!, height: 2.7, thickness: 0.15 });
     }
   });
 
   return walls;
 }
 
-/**
- * Convert parsed walls + rooms into a full SceneState.
- */
+/* ------------------------------------------------------------------ */
+/*  Convert AI / CV API response → ParsedFloorplan                     */
+/* ------------------------------------------------------------------ */
+
+interface CVApiResponse {
+  rooms: { name: string; polygon: [number, number][]; ceilingHeight: number }[];
+  walls: { start: [number, number]; end: [number, number]; thickness: number }[];
+  doors: { position: [number, number]; width: number }[];
+}
+
+function inferRoomType(name: string): RoomType {
+  const lower = name.toLowerCase();
+  if (lower.includes('living')) return 'living_room';
+  if (lower.includes('bed')) return 'bedroom';
+  if (lower.includes('kitchen')) return 'kitchen';
+  if (lower.includes('bath') || lower.includes('wc') || lower.includes('toilet')) return 'bathroom';
+  if (lower.includes('dining')) return 'dining_room';
+  if (lower.includes('office') || lower.includes('study')) return 'office';
+  if (lower.includes('hall') || lower.includes('corridor') || lower.includes('entry')) return 'hallway';
+  if (lower.includes('closet') || lower.includes('storage') || lower.includes('wardrobe')) return 'closet';
+  if (lower.includes('laundry')) return 'laundry';
+  return 'other';
+}
+
+function cvResponseToFloorplan(data: CVApiResponse): ParsedFloorplan {
+  const walls: WallSegment[] = data.walls.map((w, idx) => ({
+    id: `wall-${idx}`,
+    start: { x: w.start[0], z: w.start[1] },
+    end: { x: w.end[0], z: w.end[1] },
+    height: 2.7,
+    thickness: w.thickness ?? 0.15,
+  }));
+
+  const rooms: Room[] = data.rooms.map((r, idx) => ({
+    id: nanoid(),
+    name: r.name,
+    roomType: inferRoomType(r.name),
+    boundaryPolygon: r.polygon.map(([x, z]) => ({ x, z })),
+    wallSegments: [],
+    floorMaterial: { type: 'hardwood' },
+    wallMaterials: {},
+    ceilingHeight: r.ceilingHeight ?? 2.7,
+  }));
+
+  // Associate wall segments with rooms that share edges
+  rooms.forEach((room) => {
+    room.wallSegments = walls
+      .filter((wall) =>
+        room.boundaryPolygon.some((p1, i) => {
+          const p2 = room.boundaryPolygon[(i + 1) % room.boundaryPolygon.length]!;
+          const midWx = (wall.start.x + wall.end.x) / 2;
+          const midWz = (wall.start.z + wall.end.z) / 2;
+          const midEx = (p1.x + p2.x) / 2;
+          const midEz = (p1.z + p2.z) / 2;
+          return Math.sqrt((midWx - midEx) ** 2 + (midWz - midEz) ** 2) < 0.5;
+        }),
+      )
+      .map((w) => w.id);
+  });
+
+  return { walls, rooms };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Build SceneState from parsed data                                  */
+/* ------------------------------------------------------------------ */
+
 function buildSceneState(parsed: ParsedFloorplan): SceneState {
   return {
     rooms: parsed.rooms,
@@ -117,6 +145,10 @@ function buildSceneState(parsed: ParsedFloorplan): SceneState {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/*  Component                                                          */
+/* ------------------------------------------------------------------ */
+
 export const FloorplanImporter: React.FC<FloorplanImporterProps> = function FloorplanImporter({
   onImport,
   onCancel,
@@ -124,7 +156,8 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsed, setParsed] = useState<ParsedFloorplan | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [previewSvg, setPreviewSvg] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const handleFileChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -132,13 +165,23 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
       if (!file) return;
 
       setError(null);
+      setParsed(null);
+      setPreviewUrl(null);
+
+      const isSvg = file.name.endsWith('.svg') || file.type === 'image/svg+xml';
+      const isRaster = /\.(png|jpe?g|webp)$/i.test(file.name) ||
+        ['image/png', 'image/jpeg', 'image/webp'].includes(file.type);
+
+      if (!isSvg && !isRaster) {
+        setError('Supported formats: SVG, PNG, JPEG, WebP');
+        return;
+      }
 
       try {
-        const text = await file.text();
-        const isSvg = file.name.endsWith('.svg') || file.type === 'image/svg+xml';
-
         if (isSvg) {
-          setPreviewSvg(text);
+          // Local SVG parsing (fast, no server round-trip)
+          const text = await file.text();
+          setPreviewUrl(`data:image/svg+xml;base64,${btoa(text)}`);
           const walls = parseSvgFloorplan(text);
           if (walls.length === 0) {
             setError('No wall segments found in SVG. Make sure your floorplan uses line, rect, polyline, or polygon elements.');
@@ -147,10 +190,30 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
           const rooms = detectRooms(walls);
           setParsed({ walls, rooms });
         } else {
-          setError('Currently only SVG files are supported for floorplan import.');
+          // Raster image → send to CV parser API
+          setLoading(true);
+          setPreviewUrl(URL.createObjectURL(file));
+
+          const formData = new FormData();
+          formData.append('image', file);
+
+          const response = await fetch('/api/ai/floorplan', {
+            method: 'POST',
+            body: formData,
+          });
+
+          if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.error || 'Floorplan analysis failed');
+          }
+
+          const data: CVApiResponse = await response.json();
+          setParsed(cvResponseToFloorplan(data));
         }
       } catch (err) {
         setError(`Failed to parse floorplan: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      } finally {
+        setLoading(false);
       }
     },
     [],
@@ -190,14 +253,14 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
         </h2>
 
         <p style={{ color: '#666', marginBottom: 16 }}>
-          Upload an SVG floorplan file. Wall segments will be automatically detected
-          and rooms will be identified.
+          Upload a floorplan image. Walls, rooms, and doors will be automatically
+          detected using computer vision.
         </p>
 
         <input
           ref={fileInputRef}
           type="file"
-          accept=".svg,image/svg+xml"
+          accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp"
           onChange={handleFileChange}
           style={{ marginBottom: 16, display: 'block' }}
         />
@@ -217,7 +280,34 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
           </div>
         )}
 
-        {previewSvg && (
+        {loading && (
+          <div
+            style={{
+              background: '#eff6ff',
+              color: '#1d4ed8',
+              padding: 12,
+              borderRadius: 8,
+              marginBottom: 16,
+              fontSize: 14,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <span style={{
+              display: 'inline-block',
+              width: 16,
+              height: 16,
+              border: '2px solid #1d4ed8',
+              borderTopColor: 'transparent',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+            }} />
+            Analyzing floorplan...
+          </div>
+        )}
+
+        {previewUrl && (
           <div
             style={{
               border: '1px solid #e5e7eb',
@@ -227,9 +317,16 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
               background: '#fafafa',
               maxHeight: 300,
               overflow: 'auto',
+              display: 'flex',
+              justifyContent: 'center',
             }}
-            dangerouslySetInnerHTML={{ __html: previewSvg }}
-          />
+          >
+            <img
+              src={previewUrl}
+              alt="Floorplan preview"
+              style={{ maxWidth: '100%', maxHeight: 260, objectFit: 'contain' }}
+            />
+          </div>
         )}
 
         {parsed && (
@@ -252,7 +349,7 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
           <Button variant="outline" onClick={onCancel}>
             Cancel
           </Button>
-          <Button onClick={handleConfirmImport} disabled={!parsed}>
+          <Button onClick={handleConfirmImport} disabled={!parsed || loading}>
             Import
           </Button>
         </div>

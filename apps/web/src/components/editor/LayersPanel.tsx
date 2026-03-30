@@ -9,11 +9,20 @@ interface Room {
   boundaryPolygon: { x: number; z: number }[];
 }
 
+interface CollisionInfo {
+  /** Set of object IDs that are colliding */
+  collidingIds: Set<string>;
+  /** Map from objectId to list of collision descriptions */
+  descriptions: Map<string, string[]>;
+}
+
 interface LayersPanelProps {
   placedObjects: PlacedObject[];
   sceneState?: any;
   onSelectObject?: (id: string | null) => void;
   onRemoveObject?: (id: string) => void;
+  onFocusObject?: (id: string) => void;
+  collisions?: CollisionInfo;
 }
 
 function pointInPolygon(px: number, pz: number, polygon: { x: number; z: number }[]): boolean {
@@ -28,9 +37,105 @@ function pointInPolygon(px: number, pz: number, polygon: { x: number; z: number 
   return inside;
 }
 
-export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemoveObject }: LayersPanelProps) {
+/** Warning triangle with exclamation mark — 1px border collision indicator. */
+function CollisionBadge({ descriptions, onClick }: { descriptions: string[]; onClick?: () => void }) {
+  return (
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      title={descriptions.join("; ")}
+      className="flex-shrink-0 flex items-center justify-center"
+      style={{
+        width: 18,
+        height: 18,
+        padding: 0,
+        background: "none",
+        border: "none",
+        cursor: "pointer",
+        position: "relative",
+      }}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path
+          d="M8 1.5L14.9 13.5H1.1L8 1.5Z"
+          fill="#fef2f2"
+          stroke="#dc2626"
+          strokeWidth="1"
+          strokeLinejoin="round"
+        />
+        <text
+          x="8"
+          y="12"
+          textAnchor="middle"
+          fill="#dc2626"
+          fontSize="9"
+          fontWeight="bold"
+          fontFamily="sans-serif"
+        >
+          !
+        </text>
+      </svg>
+    </button>
+  );
+}
+
+/** Collision summary banner at the top of the layers panel. */
+function CollisionSummary({
+  count,
+  onClick,
+}: {
+  count: number;
+  onClick: () => void;
+}) {
+  if (count === 0) return null;
+
+  return (
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-2 border-b px-3 py-2 text-left transition-colors hover:bg-red-50"
+      style={{
+        background: "#fef2f2",
+        borderColor: "#fecaca",
+      }}
+    >
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="flex-shrink-0">
+        <path
+          d="M8 1.5L14.9 13.5H1.1L8 1.5Z"
+          fill="#fef2f2"
+          stroke="#dc2626"
+          strokeWidth="1"
+          strokeLinejoin="round"
+        />
+        <text
+          x="8"
+          y="12"
+          textAnchor="middle"
+          fill="#dc2626"
+          fontSize="9"
+          fontWeight="bold"
+          fontFamily="sans-serif"
+        >
+          !
+        </text>
+      </svg>
+      <span className="flex-1 text-xs font-medium" style={{ color: "#dc2626" }}>
+        {count} collision{count !== 1 ? "s" : ""} detected
+      </span>
+      <span className="text-[10px]" style={{ color: "#f87171" }}>
+        Click to review
+      </span>
+    </button>
+  );
+}
+
+export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemoveObject, onFocusObject, collisions }: LayersPanelProps) {
   const [collapsedRooms, setCollapsedRooms] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const collidingIds = collisions?.collidingIds ?? new Set<string>();
+  const collisionDescriptions = collisions?.descriptions ?? new Map<string, string[]>();
 
   const rooms: Room[] = useMemo(() => {
     if (!sceneState?.rooms) return [];
@@ -67,6 +172,17 @@ export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemov
     return groups;
   }, [rooms, placedObjects]);
 
+  // Count collisions per room
+  const roomCollisionCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { room, objects } of groupedObjects) {
+      const roomId = room?.id ?? "__unassigned";
+      const count = objects.filter((obj) => collidingIds.has(obj.id)).length;
+      if (count > 0) counts.set(roomId, count);
+    }
+    return counts;
+  }, [groupedObjects, collidingIds]);
+
   const toggleRoom = (roomId: string) => {
     setCollapsedRooms((prev) => {
       const next = new Set(prev);
@@ -82,6 +198,20 @@ export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemov
     onSelectObject?.(newId);
   };
 
+  const handleFocusCollision = (objectId: string) => {
+    setSelectedId(objectId);
+    onSelectObject?.(objectId);
+    onFocusObject?.(objectId);
+  };
+
+  // Focus on the first colliding object when clicking the summary
+  const handleSummaryClick = () => {
+    const firstColliding = placedObjects.find((obj) => collidingIds.has(obj.id));
+    if (firstColliding) {
+      handleFocusCollision(firstColliding.id);
+    }
+  };
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -93,6 +223,12 @@ export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemov
         </span>
       </div>
 
+      {/* Collision summary banner */}
+      <CollisionSummary
+        count={collidingIds.size}
+        onClick={handleSummaryClick}
+      />
+
       <div className="flex-1 overflow-y-auto">
         {placedObjects.length === 0 ? (
           <div className="px-4 py-8 text-center text-xs text-[#b0b0b0]">
@@ -103,6 +239,7 @@ export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemov
             const roomId = room?.id ?? "__unassigned";
             const roomName = room?.name ?? (rooms.length > 0 ? "Unassigned" : "Scene");
             const collapsed = collapsedRooms.has(roomId);
+            const roomCollisions = roomCollisionCounts.get(roomId) ?? 0;
 
             return (
               <div key={roomId}>
@@ -123,50 +260,84 @@ export function LayersPanel({ placedObjects, sceneState, onSelectObject, onRemov
                   <span className="flex-1 text-xs font-medium text-[#222222]">
                     {roomName}
                   </span>
+                  {roomCollisions > 0 && (
+                    <span
+                      className="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                      style={{ background: "#fef2f2", color: "#dc2626", border: "1px solid #fecaca" }}
+                    >
+                      <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
+                        <path d="M8 2L14 13H2L8 2Z" fill="none" stroke="#dc2626" strokeWidth="1.2" />
+                        <text x="8" y="11.5" textAnchor="middle" fill="#dc2626" fontSize="8" fontWeight="bold" fontFamily="sans-serif">!</text>
+                      </svg>
+                      {roomCollisions}
+                    </span>
+                  )}
                   <span className="text-[10px] text-[#b0b0b0]">
                     {objects.length}
                   </span>
                 </button>
 
                 {/* Object list */}
-                {!collapsed && objects.map((obj) => (
-                  <div
-                    key={obj.id}
-                    onClick={() => handleSelect(obj.id)}
-                    className={`group flex items-center gap-2 px-3 py-1.5 pl-8 cursor-pointer transition-colors ${
-                      selectedId === obj.id
-                        ? "bg-primary/10"
-                        : "hover:bg-[#f7f7f7]"
-                    }`}
-                  >
-                    {/* Color swatch */}
+                {!collapsed && objects.map((obj) => {
+                  const isColliding = collidingIds.has(obj.id);
+                  const descriptions = collisionDescriptions.get(obj.id) ?? [];
+
+                  return (
                     <div
-                      className="h-3 w-3 flex-shrink-0 rounded-sm border border-[#dddddd]"
-                      style={{ backgroundColor: obj.color }}
-                    />
-                    <span className="flex-1 truncate text-xs text-[#717171]">
-                      {obj.name}
-                    </span>
-                    {obj.price > 0 && (
-                      <span className="flex-shrink-0 text-[10px] text-[#b0b0b0]">
-                        ${obj.price.toFixed(0)}
-                      </span>
-                    )}
-                    {/* Delete button */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRemoveObject?.(obj.id);
-                      }}
-                      className="hidden flex-shrink-0 rounded p-0.5 text-[#b0b0b0] hover:text-red-500 group-hover:block"
-                      title="Remove"
+                      key={obj.id}
+                      onClick={() => handleSelect(obj.id)}
+                      className={`group flex items-center gap-2 px-3 py-1.5 pl-8 cursor-pointer transition-colors ${
+                        selectedId === obj.id
+                          ? "bg-primary/10"
+                          : isColliding
+                            ? "hover:bg-red-50"
+                            : "hover:bg-[#f7f7f7]"
+                      }`}
+                      style={isColliding ? { background: selectedId === obj.id ? undefined : "#fff5f5" } : undefined}
                     >
-                      <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                  </div>
-                ))}
+                      {/* Color swatch — red border if colliding */}
+                      <div
+                        className="h-3 w-3 flex-shrink-0 rounded-sm"
+                        style={{
+                          backgroundColor: obj.color,
+                          border: isColliding ? "2px solid #dc2626" : "1px solid #dddddd",
+                        }}
+                      />
+                      {/* Name — red text if colliding */}
+                      <span
+                        className="flex-1 truncate text-xs"
+                        style={{ color: isColliding ? "#dc2626" : "#717171", fontWeight: isColliding ? 500 : 400 }}
+                      >
+                        {obj.name}
+                      </span>
+                      {obj.price > 0 && (
+                        <span className="flex-shrink-0 text-[10px] text-[#b0b0b0]">
+                          ${obj.price.toFixed(0)}
+                        </span>
+                      )}
+                      {/* Collision warning badge — red triangle with ! */}
+                      {isColliding && (
+                        <CollisionBadge
+                          descriptions={descriptions}
+                          onClick={() => handleFocusCollision(obj.id)}
+                        />
+                      )}
+                      {/* Delete button */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveObject?.(obj.id);
+                        }}
+                        className="hidden flex-shrink-0 rounded p-0.5 text-[#b0b0b0] hover:text-red-500 group-hover:block"
+                        title="Remove"
+                      >
+                        <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             );
           })

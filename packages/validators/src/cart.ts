@@ -27,12 +27,6 @@ export const addFromSceneSchema = z.object({
 
 export type AddFromSceneInput = z.infer<typeof addFromSceneSchema>;
 
-export const checkoutSchema = z.object({
-  currency: z.string().default("USD"),
-});
-
-export type CheckoutInput = z.infer<typeof checkoutSchema>;
-
 export const fitCheckSchema = z.object({
   projectId: z.string(),
 });

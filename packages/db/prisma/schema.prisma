@@ -337,7 +337,6 @@ model Order {
   id              String      @id @default(cuid())
   userId          String
   status          OrderStatus @default(PENDING)
-  stripeSessionId String?     @unique
   subtotal        Decimal
   tax             Decimal
   total           Decimal

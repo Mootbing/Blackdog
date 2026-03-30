@@ -1,9 +1,20 @@
 import React, { Suspense, useEffect, useRef, useState, useCallback, useMemo, useImperativeHandle, forwardRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
+import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
+
+// Module-level ref to capture the Three.js scene from inside the Canvas
+let _threeScene: THREE.Scene | null = null;
+
+function SceneCapture() {
+  const { scene } = useThree();
+  _threeScene = scene;
+  return null;
+}
 import { OrbitControls, Grid, Edges, useGLTF, Html, TransformControls } from '@react-three/drei';
 import type { SceneState } from '@blackdog/types';
 import { useEditorStore } from './store/editorStore';
+import { useCollisionDetection } from './collision/useCollisionDetection';
 
 // ─── Chat Types ───────────────────────────────────────────────────────────────
 
@@ -34,6 +45,7 @@ export interface PlacedObject {
   id: string;
   name: string;
   position: [number, number, number];
+  rotation?: [number, number, number];
   dimensions: { width: number; height: number; depth: number };
   color: string;
   modelUrl?: string | null;
@@ -41,6 +53,11 @@ export interface PlacedObject {
   price: number;
   url?: string;
   vendor?: string;
+}
+
+export interface CollisionInfo {
+  collidingIds: Set<string>;
+  descriptions: Map<string, string[]>;
 }
 
 export interface EditorHandle {
@@ -51,6 +68,11 @@ export interface EditorHandle {
   getRoomDimensions: () => { width: number; depth: number };
   selectObject: (id: string | null) => void;
   removeObject: (id: string) => void;
+  focusObject: (id: string) => void;
+  getSceneState: () => any;
+  getScreenshot: () => string | null;
+  getCollisions: () => CollisionInfo;
+  exportOBJ: () => void;
 }
 
 export interface EditorProps {
@@ -173,11 +195,12 @@ class ModelErrorBoundary extends React.Component<
   }
 }
 
-function PlacedItem({ obj, selected, onSelect, meshRefCallback }: {
+function PlacedItem({ obj, selected, onSelect, meshRefCallback, isColliding }: {
   obj: PlacedObject;
   selected: boolean;
   onSelect: (id: string | null) => void;
   meshRefCallback?: (id: string, node: THREE.Group | null) => void;
+  isColliding?: boolean;
 }) {
   const handleClick = useCallback(
     (e: { stopPropagation: () => void }) => {
@@ -202,7 +225,7 @@ function PlacedItem({ obj, selected, onSelect, meshRefCallback }: {
   );
 
   return (
-    <group ref={setRef} position={[obj.position[0], obj.position[1], obj.position[2]]}>
+    <group ref={setRef} position={[obj.position[0], obj.position[1], obj.position[2]]} rotation={obj.rotation ? [obj.rotation[0], obj.rotation[1], obj.rotation[2]] : undefined}>
       {obj.modelUrl ? (
         <ModelErrorBoundary fallback={fallback}>
           <Suspense fallback={<LoadingIndicator name={obj.name} />}>
@@ -217,8 +240,32 @@ function PlacedItem({ obj, selected, onSelect, meshRefCallback }: {
       ) : (
         fallback
       )}
+      {/* Collision indicator — red wireframe AABB + warning badge */}
+      {isColliding && (
+        <group>
+          <mesh position={[0, obj.dimensions.height / 2, 0]}>
+            <boxGeometry args={[obj.dimensions.width + 0.02, obj.dimensions.height + 0.02, obj.dimensions.depth + 0.02]} />
+            <meshBasicMaterial color="#ef4444" wireframe transparent opacity={0.6} />
+          </mesh>
+          <Html position={[0, obj.dimensions.height + 0.35, 0]} center>
+            <div style={{
+              width: 22,
+              height: 22,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}>
+              <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
+                <path d="M8 1.5L14.9 13.5H1.1L8 1.5Z" fill="#fef2f2" stroke="#dc2626" strokeWidth="1" strokeLinejoin="round" />
+                <text x="8" y="12" textAnchor="middle" fill="#dc2626" fontSize="9" fontWeight="bold" fontFamily="sans-serif">!</text>
+              </svg>
+            </div>
+          </Html>
+        </group>
+      )}
       {selected && (
-        <Html position={[0, obj.dimensions.height + 0.2, 0]} center>
+        <Html position={[0, obj.dimensions.height + (isColliding ? 0.55 : 0.2), 0]} center>
           <div style={{
             background: 'rgba(0,0,0,0.8)',
             color: 'white',
@@ -448,7 +495,7 @@ function useFloorplanData(sceneState?: SceneState) {
   }, [sceneState]);
 }
 
-function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete, timeOfDay }: {
+function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete, timeOfDay, collidingIds }: {
   placedObjects: PlacedObject[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -463,6 +510,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   focusObjectId: string | null;
   onFocusComplete: () => void;
   timeOfDay: number;
+  collidingIds: Set<string>;
 }) {
   const handleBackgroundClick = useCallback(() => {
     onSelect(null);
@@ -580,6 +628,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
 
   return (
     <>
+      <SceneCapture />
       <ambientLight intensity={ambientIntensity} />
       <directionalLight
         position={sunPosition}
@@ -658,6 +707,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
           selected={selectedId === obj.id}
           onSelect={onSelect}
           meshRefCallback={meshRefCallback}
+          isColliding={collidingIds.has(obj.id)}
         />
       ))}
       {measureMode && (
@@ -965,6 +1015,7 @@ function ChatPanel({
         id: `ai-${s.id}-${Date.now()}`,
         name: s.name,
         position: [x, 0, z],
+        rotation: [0, 0, 0],
         dimensions: dims,
         color: s.color ?? '#808080',
         price: s.price ?? 0,
@@ -1139,7 +1190,19 @@ export const Editor = React.memo(
       const store = useEditorStore.getState();
       if (store.setProjectId) store.setProjectId(projectId);
       if (sceneState && store.setScene) store.setScene(sceneState);
+      // Restore placed objects from saved scene state
+      const saved = (sceneState as any)?.placedObjects as PlacedObject[] | undefined;
+      if (saved && saved.length > 0) {
+        setPlacedObjects(saved.map((o) => ({
+          ...o,
+          rotation: o.rotation ?? [0, 0, 0],
+        })));
+      }
     }, []);
+
+    // Collision detection
+    const collisions = useCollisionDetection(placedObjects, sceneState);
+    const collidingIds = collisions.collidingObjectIds;
 
     const [placingGhost, setPlacingGhost] = useState<PlacedObject | null>(null);
 
@@ -1209,12 +1272,67 @@ export const Editor = React.memo(
       getRoomDimensions: () => ({ width: computedWidth, depth: computedDepth }),
       selectObject: (id: string | null) => setSelectedId(id),
       removeObject: (id: string) => handleRemoveObject(id),
-    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth, handleRemoveObject]);
+      focusObject: (id: string) => setFocusObjectId(id),
+      getCollisions: () => ({
+        collidingIds: collisions.collidingObjectIds,
+        descriptions: collisions.collisionsByObject,
+      }),
+      getSceneState: () => {
+        const base = sceneState ?? { rooms: [], doorways: [], objects: [], measurements: [], windows: [], northBearing: 0 };
+        return { ...base, placedObjects };
+      },
+      getScreenshot: () => {
+        const canvas = document.querySelector('canvas') as HTMLCanvasElement | null;
+        if (!canvas) return null;
+        const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+        if (!gl) return canvas.toDataURL('image/jpeg', 0.7);
+        const w = gl.drawingBufferWidth;
+        const h = gl.drawingBufferHeight;
+        const pixels = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        const thumbW = Math.min(480, w);
+        const thumbH = Math.round((thumbW / w) * h);
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const ctx = off.getContext('2d')!;
+        const img = ctx.createImageData(w, h);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const src = ((h - y - 1) * w + x) * 4;
+            const dst = (y * w + x) * 4;
+            img.data[dst] = pixels[src]!;
+            img.data[dst + 1] = pixels[src + 1]!;
+            img.data[dst + 2] = pixels[src + 2]!;
+            img.data[dst + 3] = pixels[src + 3]!;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        const thumb = document.createElement('canvas');
+        thumb.width = thumbW;
+        thumb.height = thumbH;
+        const tCtx = thumb.getContext('2d')!;
+        tCtx.drawImage(off, 0, 0, thumbW, thumbH);
+        return thumb.toDataURL('image/jpeg', 0.7);
+      },
+      exportOBJ: () => {
+        if (!_threeScene) return;
+        const exporter = new OBJExporter();
+        const result = exporter.parse(_threeScene);
+        const blob = new Blob([result], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'scene.obj';
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+    }), [placeProduct, startPlacing, cancelPlacing, placedObjects, computedWidth, computedDepth, handleRemoveObject, sceneState, collisions]);
 
     const handleUpdateTransform = useCallback(
-      (id: string, pos: [number, number, number], _rot: [number, number, number], _scale: [number, number, number]) => {
+      (id: string, pos: [number, number, number], rot: [number, number, number], _scale: [number, number, number]) => {
         setPlacedObjects((prev) =>
-          prev.map((o) => (o.id === id ? { ...o, position: pos } : o)),
+          prev.map((o) => (o.id === id ? { ...o, position: pos, rotation: rot } : o)),
         );
       },
       [],
@@ -1260,6 +1378,7 @@ export const Editor = React.memo(
             focusObjectId={focusObjectId}
             onFocusComplete={() => setFocusObjectId(null)}
             timeOfDay={timeOfDay}
+            collidingIds={collidingIds}
           />
           {placingGhost && (
             <GhostPlacement

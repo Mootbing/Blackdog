@@ -6,10 +6,8 @@ import {
   updateQuantitySchema,
   removeFromCartSchema,
   addFromSceneSchema,
-  checkoutSchema,
   fitCheckSchema,
 } from "@blackdog/validators";
-import { createCheckoutSession } from "../lib/stripe";
 import { getDeliveryTimeline } from "../lib/vendors/delivery";
 import { canFitThroughDoorway, findDoorwayPath, runFitCheck } from "../lib/fitcheck";
 import type { SceneState } from "@blackdog/types";
@@ -197,45 +195,6 @@ export const cartRouter = router({
       }
 
       return { added };
-    }),
-
-  /**
-   * Create a Stripe Checkout session for the cart.
-   */
-  checkout: protectedProcedure
-    .input(checkoutSchema)
-    .mutation(async ({ ctx, input }) => {
-      const cartItems = await ctx.db.cartItem.findMany({
-        where: { userId: ctx.session.user.id },
-        include: {
-          productVariant: {
-            include: {
-              product: {
-                select: { name: true, thumbnail: true },
-              },
-            },
-          },
-        },
-      });
-
-      if (cartItems.length === 0) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Cart is empty" });
-      }
-
-      const lineItems = cartItems.map((item) => ({
-        name: `${item.productVariant.product.name} - ${item.productVariant.name}`,
-        unitPrice: Number(item.productVariant.price),
-        quantity: item.quantity,
-        image: item.productVariant.product.thumbnail ?? undefined,
-      }));
-
-      const { sessionId, url } = await createCheckoutSession(
-        lineItems,
-        input.currency,
-        { userId: ctx.session.user.id },
-      );
-
-      return { sessionId, url };
     }),
 
   /**

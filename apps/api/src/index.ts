@@ -4,7 +4,6 @@ import { createHTTPServer } from "@trpc/server/adapters/standalone";
 import { prisma } from "@blackdog/db";
 import { appRouter } from "@blackdog/api";
 import { createContext } from "./context";
-import { handleStripeWebhook } from "./webhook";
 
 const port = Number(process.env.API_PORT) || 4001;
 
@@ -21,12 +20,6 @@ const server = createHTTPServer({
     if (req.method === "GET" && req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ status: "ok" }));
-      return;
-    }
-
-    // --- Stripe webhook ---
-    if (req.method === "POST" && req.url === "/api/webhooks/stripe") {
-      void handleStripeWebhook(req, res, prisma);
       return;
     }
 

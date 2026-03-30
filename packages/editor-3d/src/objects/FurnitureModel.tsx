@@ -6,6 +6,7 @@ import type { SceneObject } from '@blackdog/types';
 interface FurnitureModelProps {
   sceneObject: SceneObject;
   isSelected: boolean;
+  isColliding?: boolean;
   onSelect: () => void;
 }
 
@@ -25,8 +26,9 @@ const ModelMesh: React.FC<{
 });
 
 /** Fallback box when no model URL or while loading — transparent with a thin border. */
-const FallbackBox: React.FC<{ isSelected: boolean }> = React.memo(
-  function FallbackBox({ isSelected }) {
+const FallbackBox: React.FC<{ isSelected: boolean; isColliding?: boolean }> = React.memo(
+  function FallbackBox({ isSelected, isColliding }) {
+    const edgeColor = isColliding ? '#ef4444' : isSelected ? '#2196f3' : '#000000';
     return (
       <group>
         <mesh castShadow>
@@ -34,8 +36,8 @@ const FallbackBox: React.FC<{ isSelected: boolean }> = React.memo(
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           <Edges
             threshold={15}
-            color={isSelected ? '#2196f3' : '#000000'}
-            lineWidth={1}
+            color={edgeColor}
+            lineWidth={isColliding ? 2 : 1}
           />
         </mesh>
       </group>
@@ -44,7 +46,7 @@ const FallbackBox: React.FC<{ isSelected: boolean }> = React.memo(
 );
 
 export const FurnitureModel: React.FC<FurnitureModelProps> = React.memo(
-  function FurnitureModel({ sceneObject, isSelected, onSelect }) {
+  function FurnitureModel({ sceneObject, isSelected, isColliding, onSelect }) {
     const groupRef = useRef<THREE.Group>(null);
 
     const handleClick = useCallback(
@@ -85,14 +87,14 @@ export const FurnitureModel: React.FC<FurnitureModelProps> = React.memo(
         }}
       >
         {sceneObject.modelId ? (
-          <Suspense fallback={<FallbackBox isSelected={isSelected} />}>
+          <Suspense fallback={<FallbackBox isSelected={isSelected} isColliding={isColliding} />}>
             <ModelMesh
               modelId={sceneObject.modelId}
               isSelected={isSelected}
             />
           </Suspense>
         ) : (
-          <FallbackBox isSelected={isSelected} />
+          <FallbackBox isSelected={isSelected} isColliding={isColliding} />
         )}
       </group>
     );

@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { Card, Badge, ProgressBar } from "@blackdog/ui";
 import { trpc } from "@/lib/trpc";
 
@@ -56,11 +55,11 @@ export function ProjectCard({ project, onDeleted }: ProjectCardProps) {
       <Link href={`/editor/${project.id}`}>
         <div className="relative aspect-video w-full overflow-hidden bg-[#f7f7f7]">
           {project.thumbnail ? (
-            <Image
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
               src={project.thumbnail}
               alt={project.name}
-              fill
-              className="object-cover transition-transform group-hover:scale-105"
+              className="h-full w-full object-cover transition-transform group-hover:scale-105"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-[#b0b0b0]">

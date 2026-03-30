@@ -16,7 +16,6 @@
     "@trpc/server": "^11.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "stripe": "^17.5.0",
     "superjson": "^2.2.2"
   },
   "devDependencies": {

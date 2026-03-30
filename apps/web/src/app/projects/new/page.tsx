@@ -329,16 +329,16 @@ export default function NewProjectPage() {
                       <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
                     </svg>
                     <p className="mt-2 text-sm text-[#717171]">
-                      {floorplan ? floorplan.name : "Click to upload SVG or PNG"}
+                      {floorplan ? floorplan.name : "Click to upload a floorplan image"}
                     </p>
                     <p className="mt-1 text-xs text-[#b0b0b0]">
-                      SVG, PNG up to 10MB
+                      SVG, PNG, JPEG, WebP up to 10MB
                     </p>
                   </div>
                   <input
                     id="floorplan"
                     type="file"
-                    accept=".svg,.png"
+                    accept=".svg,.png,.jpg,.jpeg,.webp"
                     className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];

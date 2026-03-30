@@ -69,6 +69,10 @@ export default function EditorPage({ params }: EditorPageProps) {
   const [timeOfDay, setTimeOfDay] = useState(12);
   const [placedObjects, setPlacedObjects] = useState<PlacedObject[]>([]);
 
+  // Autosave status: "idle" | "saving" | "saved"
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const saveStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // AI Chat state
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
@@ -84,7 +88,56 @@ export default function EditorPage({ params }: EditorPageProps) {
     { enabled: status === "authenticated" },
   );
 
-  const saveMutation = trpc.scene.save.useMutation();
+  const saveMutation = trpc.scene.save.useMutation({
+    onSuccess: () => {
+      setSaveStatus("saved");
+      if (saveStatusTimerRef.current) clearTimeout(saveStatusTimerRef.current);
+      saveStatusTimerRef.current = setTimeout(() => setSaveStatus("idle"), 2000);
+    },
+  });
+
+  const autosaveMutation = trpc.scene.autosave.useMutation({
+    onSuccess: () => {
+      setSaveStatus("saved");
+      if (saveStatusTimerRef.current) clearTimeout(saveStatusTimerRef.current);
+      saveStatusTimerRef.current = setTimeout(() => setSaveStatus("idle"), 2000);
+    },
+  });
+
+  const updateProjectMutation = trpc.project.update.useMutation();
+
+  // Debounced autosave: fires 3s after placedObjects change
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialLoadRef = useRef(true);
+
+  useEffect(() => {
+    // Skip autosave on initial load (objects haven't been user-modified yet)
+    if (initialLoadRef.current) {
+      initialLoadRef.current = false;
+      return;
+    }
+
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+
+    autosaveTimerRef.current = setTimeout(() => {
+      const state = editorRef.current?.getSceneState();
+      if (!state) return;
+
+      setSaveStatus("saving");
+      autosaveMutation.mutate({ projectId, state });
+
+      // Also capture thumbnail
+      const screenshot = editorRef.current?.getScreenshot();
+      if (screenshot) {
+        updateProjectMutation.mutate({ id: projectId, thumbnail: screenshot });
+      }
+    }, 3000);
+
+    return () => {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placedObjects]);
 
   const buildPlacedObject = useCallback((product: any) => {
     const dims = product.dimensions ?? { width: 1, height: 1, depth: 1 };
@@ -96,6 +149,7 @@ export default function EditorPage({ params }: EditorPageProps) {
       id: `placed-${product.id}-${Date.now()}`,
       name: product.name,
       position: [0, 0, 0] as [number, number, number],
+      rotation: [0, 0, 0] as [number, number, number],
       dimensions: dims,
       color: randomPastel(),
       modelUrl: product.modelUrl ?? null,
@@ -235,6 +289,7 @@ export default function EditorPage({ params }: EditorPageProps) {
         id: `ai-${s.id}-${Date.now()}`,
         name: s.name,
         position: [x, 0, z],
+        rotation: [0, 0, 0],
         dimensions: dims,
         color: s.color ?? "#808080",
         price: s.price ?? 0,
@@ -268,18 +323,21 @@ export default function EditorPage({ params }: EditorPageProps) {
   }
 
   const handleSave = () => {
+    const state = editorRef.current?.getSceneState();
+    if (!state) return;
+
+    setSaveStatus("saving");
     saveMutation.mutate({
       projectId,
       label: "manual save",
-      state: project.scenes[0]?.state ?? {
-        rooms: [],
-        doorways: [],
-        objects: [],
-        measurements: [],
-        windows: [],
-        northBearing: 0,
-      },
+      state,
     });
+
+    // Capture thumbnail
+    const screenshot = editorRef.current?.getScreenshot();
+    if (screenshot) {
+      updateProjectMutation.mutate({ id: projectId, thumbnail: screenshot });
+    }
   };
 
   return (
@@ -296,6 +354,26 @@ export default function EditorPage({ params }: EditorPageProps) {
             </svg>
           </button>
           <h2 className="text-sm font-semibold text-[#222222]">{project.name}</h2>
+
+          {/* Autosave indicator */}
+          <div className="flex items-center gap-1.5 text-xs text-[#999]">
+            {saveStatus === "saving" && (
+              <>
+                <svg className="h-3 w-3 animate-spin" viewBox="0 0 16 16" fill="none">
+                  <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="2" strokeDasharray="28" strokeDashoffset="8" strokeLinecap="round" />
+                </svg>
+                <span>Saving...</span>
+              </>
+            )}
+            {saveStatus === "saved" && (
+              <>
+                <svg className="h-3 w-3 text-emerald-500" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 8.5l3.5 3.5 6.5-7" />
+                </svg>
+                <span className="text-emerald-600">Saved</span>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-1">
@@ -372,6 +450,19 @@ export default function EditorPage({ params }: EditorPageProps) {
           {/* AI Render */}
           <RenderCapture editorRef={editorRef} />
 
+          {/* Export OBJ */}
+          <Tooltip content="Export OBJ">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => editorRef.current?.exportOBJ()}
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+            </Button>
+          </Tooltip>
+
           {/* Share */}
           <Tooltip content="Share">
             <Button
@@ -443,6 +534,7 @@ export default function EditorPage({ params }: EditorPageProps) {
             onObjectsChange={handleObjectsChange}
             timeOfDay={timeOfDay}
             onSave={(state) => {
+              setSaveStatus("saving");
               saveMutation.mutate({
                 projectId,
                 label: "manual save",

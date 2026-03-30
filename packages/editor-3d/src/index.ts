@@ -1,10 +1,15 @@
 // Main editor component
 export { Editor } from './Editor';
-export type { EditorProps, EditorHandle, PlacedObject } from './Editor';
+export type { EditorProps, EditorHandle, PlacedObject, CollisionInfo } from './Editor';
 
 // Store (for external access if needed)
 export { useEditorStore } from './store/editorStore';
 export { useUndoStore } from './store/undoStore';
+
+// Collision detection
+export { detectCollisions, objectToAABB, getWallAlignedPositions, getCenterPositions, roomCenter } from './collision/collisionSystem';
+export type { CollisionResult, CollisionPair, WallCollision, OutOfBoundsCollision, ObjectBox, AABB } from './collision/collisionSystem';
+export { useCollisionDetection } from './collision/useCollisionDetection';
 
 // Utilities (pure functions, no React)
 export { canFitThroughDoorway } from './fitcheck/fitCheck';

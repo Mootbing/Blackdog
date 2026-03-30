@@ -59,13 +59,11 @@ export {
   updateQuantitySchema,
   removeFromCartSchema,
   addFromSceneSchema,
-  checkoutSchema,
   fitCheckSchema,
   type AddToCartInput,
   type UpdateQuantityInput,
   type RemoveFromCartInput,
   type AddFromSceneInput,
-  type CheckoutInput,
   type FitCheckInput,
 } from "./cart";
 

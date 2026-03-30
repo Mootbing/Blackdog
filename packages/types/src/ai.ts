@@ -26,6 +26,16 @@ export interface AIToolResult {
   isError?: boolean;
 }
 
+/** Wall segment info for spatial AI reasoning. */
+export interface WallInfo {
+  id: string;
+  start: { x: number; z: number };
+  end: { x: number; z: number };
+  length: number;
+  thickness: number;
+  height: number;
+}
+
 export interface RoomContext {
   roomId: string;
   roomName: string;
@@ -38,8 +48,14 @@ export interface RoomContext {
   totalSpent: number;
   floorMaterial: FloorMaterial;
   wallColors: Record<string, WallMaterial>;
-  doorways: { id: string; width: number; height: number }[];
+  doorways: { id: string; width: number; height: number; position?: Point3D }[];
   windows: { id: string; width: number; height: number; facing: number }[];
+  /** Exact wall segment positions for spatial reasoning. */
+  walls?: WallInfo[];
+  /** Room boundary polygon vertices (XZ plane). */
+  boundary?: { x: number; z: number }[];
+  /** Active collision descriptions (e.g. "Sofa: Overlaps with Coffee Table"). */
+  collisions?: string[];
 }
 
 export interface PlacedItemContext {
@@ -49,6 +65,8 @@ export interface PlacedItemContext {
   price: number;
   dimensions: { width: number; height: number; depth: number };
   position: Point3D;
+  /** Y-axis rotation in degrees. */
+  rotation?: number;
   category: string;
 }
 
