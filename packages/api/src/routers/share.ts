@@ -27,7 +27,7 @@ export const shareRouter = router({
       if (project.shareToken) {
         return {
           shareToken: project.shareToken,
-          url: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/share/${project.shareToken}`,
+          url: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/r/${project.shareToken}`,
         };
       }
 
@@ -45,7 +45,7 @@ export const shareRouter = router({
 
       return {
         shareToken,
-        url: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/share/${shareToken}`,
+        url: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/r/${shareToken}`,
       };
     }),
 
