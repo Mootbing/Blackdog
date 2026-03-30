@@ -1,6 +1,6 @@
 import React, { useRef, useCallback, Suspense } from 'react';
 import * as THREE from 'three';
-import { useGLTF } from '@react-three/drei';
+import { useGLTF, Edges } from '@react-three/drei';
 import type { SceneObject } from '@blackdog/types';
 
 interface FurnitureModelProps {
@@ -24,16 +24,18 @@ const ModelMesh: React.FC<{
   );
 });
 
-/** Fallback box when no model URL or while loading. */
+/** Fallback box when no model URL or while loading — transparent with a thin border. */
 const FallbackBox: React.FC<{ isSelected: boolean }> = React.memo(
   function FallbackBox({ isSelected }) {
     return (
       <group>
         <mesh castShadow>
           <boxGeometry args={[0.5, 0.5, 0.5]} />
-          <meshStandardMaterial
-            color={isSelected ? '#2196f3' : '#999999'}
-            wireframe={isSelected}
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          <Edges
+            threshold={15}
+            color={isSelected ? '#2196f3' : '#000000'}
+            lineWidth={1}
           />
         </mesh>
       </group>

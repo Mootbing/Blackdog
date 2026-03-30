@@ -139,21 +139,23 @@ export const searchRouter = router({
 
       if (searchTerm.length >= 2) {
         try {
-          const [{ searchIkea }, { searchWalmart }, { searchTarget }] = await Promise.all([
+          const [{ searchIkea }, { searchWalmart }, { searchTarget }, { searchWayfair }] = await Promise.all([
             import("../lib/ikeaScraper"),
             import("../lib/walmartScraper"),
             import("../lib/targetScraper"),
+            import("../lib/wayfairScraper"),
           ]);
 
-          const [ikeaResults, walmartResults, targetResults] = await Promise.all([
-            searchIkea(searchTerm, 10).catch(() => []),
+          const [ikeaResults, walmartResults, targetResults, wayfairResults] = await Promise.all([
+            searchIkea(searchTerm, 10, { fetch3DModels: true }).catch(() => []),
             searchWalmart(searchTerm).catch(() => []),
             searchTarget(searchTerm).catch(() => []),
+            searchWayfair(searchTerm).catch(() => []),
           ]);
 
           let allProducts: AmazonProduct[] = [];
 
-          // Map IKEA
+          // Map IKEA (with 3D model URLs when available)
           for (const p of ikeaResults) {
             allProducts.push({
               id: `ikea-${p.id}`,
@@ -163,7 +165,7 @@ export const searchRouter = router({
               thumbnail: p.thumbnail,
               category: p.typeName.toLowerCase() || "furniture",
               url: p.url,
-              modelUrl: null,
+              modelUrl: p.modelUrl ?? null,
               dimensions: estimateDims(p.typeName || p.name),
               rating: p.rating ?? 0,
               vendor: "ikea",
@@ -204,8 +206,30 @@ export const searchRouter = router({
             });
           }
 
+          // Map Wayfair (with 3D model URLs when available)
+          for (const p of wayfairResults) {
+            allProducts.push({
+              id: `wayfair-${p.id}`,
+              asin: p.id,
+              name: p.name,
+              price: p.price,
+              thumbnail: p.thumbnail,
+              category: "furniture",
+              url: p.url,
+              modelUrl: p.modelUrl ?? null,
+              dimensions: p.dimensions ?? estimateDims(p.name),
+              rating: p.rating ?? 0,
+              vendor: "wayfair",
+            });
+          }
+
           // Filter zero-price
           allProducts = allProducts.filter((p) => p.price > 0);
+
+          // Filter by vendor
+          if (input.vendors && input.vendors.length > 0) {
+            allProducts = allProducts.filter((p) => input.vendors!.includes(p.vendor));
+          }
 
           // Apply price filters
           if (input.minPrice !== undefined) allProducts = allProducts.filter((p) => p.price >= input.minPrice!);

@@ -38,7 +38,7 @@ const SUGGESTED_PROMPTS = [
 
 const Editor = dynamic(
   () => import("@blackdog/editor-3d").then((m) => m.Editor),
-  { ssr: false, loading: () => <div className="flex h-full items-center justify-center bg-gray-900 text-[#b0b0b0]"><Spinner size="lg" /></div> },
+  { ssr: false, loading: () => <div className="flex h-full items-center justify-center bg-[#e8eaed] text-[#717171]"><Spinner size="lg" /></div> },
 );
 
 const PASTEL_COLORS = [
@@ -441,6 +441,7 @@ export default function EditorPage({ params }: EditorPageProps) {
             sceneState={project.scenes?.[0]?.state as any}
             budget={project.budget ? Number(project.budget) : undefined}
             onObjectsChange={handleObjectsChange}
+            timeOfDay={timeOfDay}
             onSave={(state) => {
               saveMutation.mutate({
                 projectId,

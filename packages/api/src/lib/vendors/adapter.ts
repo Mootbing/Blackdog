@@ -59,6 +59,10 @@ export function getVendorAdapter(name: VendorName): VendorAdapter {
       const { IkeaAdapter } = require("./ikea") as { IkeaAdapter: new () => VendorAdapter };
       return new IkeaAdapter();
     }
+    case "wayfair": {
+      const { WayfairAdapter } = require("./wayfair") as { WayfairAdapter: new () => VendorAdapter };
+      return new WayfairAdapter();
+    }
     default:
       return new BaseVendorAdapter(name);
   }

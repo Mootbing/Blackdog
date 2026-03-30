@@ -1,4 +1,4 @@
-export type VendorName = 'amazon' | 'ikea' | 'custom';
+export type VendorName = 'amazon' | 'ikea' | 'wayfair' | 'custom';
 
 export interface VendorAdapter {
   name: VendorName;

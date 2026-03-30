@@ -59,6 +59,7 @@ export interface EditorProps {
   onSave?: (state: SceneState) => void;
   budget?: number;
   onObjectsChange?: (objects: PlacedObject[]) => void;
+  timeOfDay?: number;
 }
 
 // Renders an actual GLB model from Amazon's CDN
@@ -162,6 +163,9 @@ class ModelErrorBoundary extends React.Component<
   }
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+  componentDidCatch() {
+    // Silently fall back to the outline box — model URL was unreachable
   }
   render() {
     if (this.state.hasError) return this.props.fallback;
@@ -444,7 +448,7 @@ function useFloorplanData(sceneState?: SceneState) {
   }, [sceneState]);
 }
 
-function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete }: {
+function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendingStart, measurements, onMeasureClick, onDeleteMeasurement, sceneState, transformMode, onUpdateTransform, focusObjectId, onFocusComplete, timeOfDay }: {
   placedObjects: PlacedObject[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -458,6 +462,7 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
   onUpdateTransform: (id: string, pos: [number, number, number], rot: [number, number, number], scale: [number, number, number]) => void;
   focusObjectId: string | null;
   onFocusComplete: () => void;
+  timeOfDay: number;
 }) {
   const handleBackgroundClick = useCallback(() => {
     onSelect(null);
@@ -546,12 +551,39 @@ function SceneContent({ placedObjects, selectedId, onSelect, measureMode, pendin
     );
   }, [selectedId, selectedMesh, onUpdateTransform]);
 
+  // Compute sun position from time of day (0-24)
+  // At noon (12) sun is directly overhead; at sunrise/sunset it's near the horizon
+  const sunPosition = useMemo((): [number, number, number] => {
+    const hour = ((timeOfDay % 24) + 24) % 24;
+    // Map hour to angle: 6am = sunrise (0°), 12pm = noon (90°), 6pm = sunset (180°)
+    const angle = ((hour - 6) / 12) * Math.PI;
+    const x = Math.cos(angle) * 15;
+    const y = Math.max(Math.sin(angle) * 15, 0.5); // keep slightly above horizon
+    const z = 5;
+    return [x, y, z];
+  }, [timeOfDay]);
+
+  // Adjust light intensity based on sun elevation
+  const sunIntensity = useMemo(() => {
+    const hour = ((timeOfDay % 24) + 24) % 24;
+    if (hour < 5 || hour > 21) return 0.1; // night
+    if (hour < 7 || hour > 19) return 0.5; // dawn/dusk
+    return 1.2;
+  }, [timeOfDay]);
+
+  const ambientIntensity = useMemo(() => {
+    const hour = ((timeOfDay % 24) + 24) % 24;
+    if (hour < 5 || hour > 21) return 0.2;
+    if (hour < 7 || hour > 19) return 0.4;
+    return 0.6;
+  }, [timeOfDay]);
+
   return (
     <>
-      <ambientLight intensity={0.6} />
+      <ambientLight intensity={ambientIntensity} />
       <directionalLight
-        position={[10, 15, 5]}
-        intensity={1.2}
+        position={sunPosition}
+        intensity={sunIntensity}
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
@@ -1061,7 +1093,7 @@ function ChatPanel({
 
 export const Editor = React.memo(
   forwardRef<EditorHandle, EditorProps>(function Editor(
-    { projectId, sceneState, onSave, budget, onObjectsChange },
+    { projectId, sceneState, onSave, budget, onObjectsChange, timeOfDay = 14 },
     ref,
   ) {
     const initializedRef = useRef(false);
@@ -1227,6 +1259,7 @@ export const Editor = React.memo(
             onUpdateTransform={handleUpdateTransform}
             focusObjectId={focusObjectId}
             onFocusComplete={() => setFocusObjectId(null)}
+            timeOfDay={timeOfDay}
           />
           {placingGhost && (
             <GhostPlacement
