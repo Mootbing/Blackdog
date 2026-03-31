@@ -22,12 +22,14 @@ interface FloorplanAIResponse {
   doors: {
     position: [number, number];
     width: number;
+    wallStart?: [number, number];
+    wallEnd?: [number, number];
   }[];
   windows: {
-    wallStart: [number, number];
-    wallEnd: [number, number];
     position: [number, number];
     width: number;
+    wallStart?: [number, number];
+    wallEnd?: [number, number];
   }[];
   overallWidth: number;
   overallDepth: number;
@@ -82,12 +84,13 @@ function convertAIResponseToSceneState(aiData: FloorplanAIResponse) {
       position: { x: d.position[0], y: 0, z: d.position[1] },
       width: d.width,
       height: 2.1,
+      wallId: findNearestWallId(d.position[0], d.position[1], wallSegments),
     })),
     objects: [],
     measurements: [],
     windows: aiData.windows.map((w, idx) => ({
       id: `window-${idx}`,
-      wallId: "",
+      wallId: findNearestWallId(w.position[0], w.position[1], wallSegments),
       position: { x: w.position[0], y: 1.2, z: w.position[1] },
       width: w.width,
       height: 1.2,
@@ -109,6 +112,38 @@ function inferRoomType(name: string): Room["roomType"] {
   if (lower.includes("closet") || lower.includes("storage") || lower.includes("wardrobe")) return "closet";
   if (lower.includes("laundry")) return "laundry";
   return "other";
+}
+
+function findNearestWallId(
+  px: number,
+  pz: number,
+  walls: WallSegment[],
+): string {
+  let bestId = "";
+  let bestDist = Infinity;
+  for (const wall of walls) {
+    const dx = wall.end.x - wall.start.x;
+    const dz = wall.end.z - wall.start.z;
+    const lenSq = dx * dx + dz * dz;
+    const t =
+      lenSq > 0
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              ((px - wall.start.x) * dx + (pz - wall.start.z) * dz) / lenSq,
+            ),
+          )
+        : 0;
+    const projX = wall.start.x + t * dx;
+    const projZ = wall.start.z + t * dz;
+    const d = Math.sqrt((px - projX) ** 2 + (pz - projZ) ** 2);
+    if (d < bestDist) {
+      bestDist = d;
+      bestId = wall.id;
+    }
+  }
+  return bestId;
 }
 
 function isWallAlongEdge(

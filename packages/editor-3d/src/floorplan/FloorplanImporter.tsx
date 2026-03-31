@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { nanoid } from 'nanoid';
-import type { SceneState, WallSegment, Room, Point2D, RoomType } from '@blackdog/types';
+import type { SceneState, WallSegment, Room, Doorway, WindowOpening, Point2D, RoomType } from '@blackdog/types';
 import { Button } from '@blackdog/ui';
 import { detectRooms } from './roomDetector';
 
@@ -12,6 +12,8 @@ interface FloorplanImporterProps {
 interface ParsedFloorplan {
   walls: WallSegment[];
   rooms: Room[];
+  doorways: Doorway[];
+  windows: WindowOpening[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -74,7 +76,8 @@ function parseSvgFloorplan(svgText: string): WallSegment[] {
 interface CVApiResponse {
   rooms: { name: string; polygon: [number, number][]; ceilingHeight: number }[];
   walls: { start: [number, number]; end: [number, number]; thickness: number }[];
-  doors: { position: [number, number]; width: number }[];
+  doors: { position: [number, number]; width: number; wallStart?: [number, number]; wallEnd?: [number, number] }[];
+  windows: { position: [number, number]; width: number; wallStart?: [number, number]; wallEnd?: [number, number] }[];
 }
 
 function inferRoomType(name: string): RoomType {
@@ -100,7 +103,7 @@ function cvResponseToFloorplan(data: CVApiResponse): ParsedFloorplan {
     thickness: w.thickness ?? 0.15,
   }));
 
-  const rooms: Room[] = data.rooms.map((r, idx) => ({
+  const rooms: Room[] = data.rooms.map((r) => ({
     id: nanoid(),
     name: r.name,
     roomType: inferRoomType(r.name),
@@ -127,7 +130,86 @@ function cvResponseToFloorplan(data: CVApiResponse): ParsedFloorplan {
       .map((w) => w.id);
   });
 
-  return { walls, rooms };
+  // Build Doorway objects from detected doors
+  const doorways: Doorway[] = (data.doors ?? []).map((d, idx) => {
+    // Find the two rooms adjacent to this door position
+    const nearRooms = rooms
+      .filter((room) => {
+        const cx = room.boundaryPolygon.reduce((s, p) => s + p.x, 0) / room.boundaryPolygon.length;
+        const cz = room.boundaryPolygon.reduce((s, p) => s + p.z, 0) / room.boundaryPolygon.length;
+        const dist = Math.sqrt((d.position[0] - cx) ** 2 + (d.position[1] - cz) ** 2);
+        return dist < 10; // within 10m
+      })
+      .sort((a, b) => {
+        const distA = minDistToPolygon(d.position[0], d.position[1], a.boundaryPolygon);
+        const distB = minDistToPolygon(d.position[0], d.position[1], b.boundaryPolygon);
+        return distA - distB;
+      });
+
+    // Find nearest wall segment
+    const nearestWallId = findNearestWallId(d.position[0], d.position[1], walls);
+
+    return {
+      id: `door-${idx}`,
+      roomA: nearRooms[0]?.id ?? '',
+      roomB: nearRooms[1]?.id ?? '',
+      position: { x: d.position[0], y: 0, z: d.position[1] },
+      width: d.width,
+      height: 2.1,
+      wallId: nearestWallId,
+    };
+  });
+
+  // Build WindowOpening objects from detected windows
+  const windowOpenings: WindowOpening[] = (data.windows ?? []).map((w, idx) => {
+    const nearestWallId = findNearestWallId(w.position[0], w.position[1], walls);
+    return {
+      id: `window-${idx}`,
+      wallId: nearestWallId,
+      position: { x: w.position[0], y: 1.2, z: w.position[1] },
+      width: w.width,
+      height: 1.2,
+      sillHeight: 0.9,
+    };
+  });
+
+  return { walls, rooms, doorways, windows: windowOpenings };
+}
+
+function minDistToPolygon(px: number, pz: number, polygon: Point2D[]): number {
+  let minD = Infinity;
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i]!;
+    const b = polygon[(i + 1) % polygon.length]!;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const lenSq = dx * dx + dz * dz;
+    const t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / lenSq)) : 0;
+    const projX = a.x + t * dx;
+    const projZ = a.z + t * dz;
+    const d = Math.sqrt((px - projX) ** 2 + (pz - projZ) ** 2);
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
+
+function findNearestWallId(px: number, pz: number, walls: WallSegment[]): string {
+  let bestId = '';
+  let bestDist = Infinity;
+  for (const wall of walls) {
+    const dx = wall.end.x - wall.start.x;
+    const dz = wall.end.z - wall.start.z;
+    const lenSq = dx * dx + dz * dz;
+    const t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - wall.start.x) * dx + (pz - wall.start.z) * dz) / lenSq)) : 0;
+    const projX = wall.start.x + t * dx;
+    const projZ = wall.start.z + t * dz;
+    const d = Math.sqrt((px - projX) ** 2 + (pz - projZ) ** 2);
+    if (d < bestDist) {
+      bestDist = d;
+      bestId = wall.id;
+    }
+  }
+  return bestId;
 }
 
 /* ------------------------------------------------------------------ */
@@ -137,10 +219,10 @@ function cvResponseToFloorplan(data: CVApiResponse): ParsedFloorplan {
 function buildSceneState(parsed: ParsedFloorplan): SceneState {
   return {
     rooms: parsed.rooms,
-    doorways: [],
+    doorways: parsed.doorways,
     objects: [],
     measurements: [],
-    windows: [],
+    windows: parsed.windows,
     northBearing: 0,
   };
 }
@@ -188,7 +270,7 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
             return;
           }
           const rooms = detectRooms(walls);
-          setParsed({ walls, rooms });
+          setParsed({ walls, rooms, doorways: [], windows: [] });
         } else {
           // Raster image → send to CV parser API
           setLoading(true);
@@ -340,8 +422,9 @@ export const FloorplanImporter: React.FC<FloorplanImporterProps> = function Floo
               fontSize: 14,
             }}
           >
-            Detected {parsed.walls.length} wall segment(s) and{' '}
-            {parsed.rooms.length} room(s).
+            Detected {parsed.rooms.length} room(s), {parsed.walls.length} wall segment(s)
+            {parsed.doorways.length > 0 && <>, {parsed.doorways.length} door(s)</>}
+            {parsed.windows.length > 0 && <>, {parsed.windows.length} window(s)</>}.
           </div>
         )}
 
